@@ -37,6 +37,12 @@ enum ImportRequestMapper {
         if let followRedirects = imported.followRedirects {
             data.followRedirects = followRedirects
         }
+        if let maxRedirects = imported.maxRedirects {
+            data.maxRedirects = maxRedirects
+        }
+        if let timeoutSeconds = imported.timeoutSeconds {
+            data.timeoutSeconds = timeoutSeconds
+        }
         if imported.insecure {
             data.sslVerify = false
         }

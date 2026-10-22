@@ -16,6 +16,8 @@ struct ImportedRequestData {
     var basicAuthUser: String?
     var basicAuthPassword: String?
     var followRedirects: Bool?
+    var maxRedirects: Int?
+    var timeoutSeconds: Int?
     var insecure: Bool = false
     var forceGet: Bool = false
 }

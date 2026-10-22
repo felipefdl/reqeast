@@ -38,35 +38,30 @@ enum CurlConverterMapper {
             data.basicAuthPassword = auth.password
         }
 
-        // Body
-        if let bodyData = json.data {
-            if bodyData.count == 1, let entry = bodyData.first, entry.value.isEmpty {
-                // Single key with empty value = raw body string
-                data.body = entry.key
-            } else {
-                // Multiple key-value pairs = form-encoded body
-                let pairs = bodyData.map { "\($0.key)=\($0.value)" }
-                data.body = pairs.joined(separator: "&")
-            }
-        }
+        // Body: curlconverter hands back the verbatim `-d` payload
+        data.body = json.body
 
-        // Form file uploads
-        if let files = json.files {
+        // Multipart form (-F): file parts plus text fields
+        if json.files != nil || json.data != nil {
             data.bodyIsForm = true
-            for (key, value) in files {
+            for (key, value) in json.files ?? [:] {
                 data.formFields.append((name: key, value: "@\(value)"))
             }
-            // Also include non-file form data
-            if let bodyData = json.data {
-                for (key, value) in bodyData {
-                    data.formFields.append((name: key, value: value))
-                }
+            for (key, value) in json.data ?? [:] {
+                data.formFields.append((name: key, value: value))
             }
         }
 
         // Insecure
         if json.insecure != nil {
             data.insecure = true
+        }
+
+        // Redirects and timeout
+        data.followRedirects = json.followRedirects
+        data.maxRedirects = json.maxRedirects
+        if let timeout = json.timeout, timeout > 0 {
+            data.timeoutSeconds = max(1, Int(timeout.rounded(.up)))
         }
 
         // Cookies

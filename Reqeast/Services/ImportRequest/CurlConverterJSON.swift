@@ -12,10 +12,16 @@ struct CurlConverterJSON: Codable {
     var cookies: [String: String]?
     var headers: [String: String]?
     var queries: [String: CurlQueryValue]?
+    /// Verbatim request body from `-d`/`--data-*`.
+    var body: String?
+    /// Multipart text fields from `-F`.
     var data: [String: String]?
     var files: [String: String]?
     var insecure: Bool?
     var auth: CurlAuth?
+    var followRedirects: Bool?
+    var maxRedirects: Int?
+    var timeout: Double?
 
     enum CodingKeys: String, CodingKey {
         case url
@@ -24,10 +30,14 @@ struct CurlConverterJSON: Codable {
         case cookies
         case headers
         case queries
+        case body
         case data
         case files
         case insecure
         case auth
+        case followRedirects = "follow_redirects"
+        case maxRedirects = "max_redirects"
+        case timeout
     }
 }
 

@@ -62,7 +62,21 @@ struct CurlConverterBridgeTests {
             "curl -X POST -d '{\"key\":\"value\"}' https://example.com"
         )
         #expect(result.method == "post")
-        #expect(result.data != nil)
+        #expect(result.body == "{\"key\":\"value\"}")
+    }
+
+    @Test func parsesRedirectAndTimeoutFlags() throws {
+        let result = try CurlConverterBridge.parse("curl -L --max-redirs 4 -m 5 https://example.com")
+        #expect(result.followRedirects == true)
+        #expect(result.maxRedirects == 4)
+        #expect(result.timeout == 5)
+    }
+
+    @Test func parsesMultipartForm() throws {
+        let result = try CurlConverterBridge.parse("curl -F name=John -F avatar=@me.png https://example.com")
+        #expect(result.data?["name"] == "John")
+        #expect(result.files?["avatar"] == "me.png")
+        #expect(result.body == nil)
     }
 
     @Test func parsesChromeDevToolsCurl() throws {

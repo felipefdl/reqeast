@@ -1,6 +1,18 @@
 const esbuild = require("esbuild");
 const path = require("path");
 
+// curlconverter's shell/Parser.js wraps native tree-sitter, which cannot run in
+// JavaScriptCore. Swap it for a shim backed by web-tree-sitter (wasm).
+const swapParser = {
+  name: "swap-parser",
+  setup(build) {
+    build.onResolve({ filter: /(^|\/)Parser\.js$/ }, (args) => {
+      if (!args.importer.includes(`${path.sep}curlconverter${path.sep}`)) return undefined;
+      return { path: path.join(__dirname, "shims/parser.js") };
+    });
+  },
+};
+
 esbuild
   .build({
     entryPoints: [path.join(__dirname, "entry.js")],
@@ -10,16 +22,13 @@ esbuild
     globalName: "CurlConverter",
     platform: "neutral",
     target: "es2020",
-    mainFields: ["main", "module"],
+    mainFields: ["module", "main"],
+    loader: { ".wasm": "binary" },
     alias: {
-      fs: path.join(__dirname, "shims/fs.js"),
-      path: path.join(__dirname, "shims/path.js"),
-      util: path.join(__dirname, "shims/util.js"),
-      assert: path.join(__dirname, "shims/assert.js"),
-      url: path.join(__dirname, "shims/url.js"),
-      events: path.join(__dirname, "shims/events.js"),
-      domain: path.join(__dirname, "shims/domain.js"),
+      fs: path.join(__dirname, "shims/empty.js"),
+      path: path.join(__dirname, "shims/empty.js"),
     },
+    plugins: [swapParser],
     outfile: path.join(__dirname, "../../Reqeast/Resources/curlconverter.bundle.js"),
   })
   .then(() => {
