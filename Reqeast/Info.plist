@@ -19,6 +19,12 @@
 		<string>remote-notification</string>
 		<string>fetch</string>
 	</array>
+	<!--
+		Only standard OS/rustls TLS (HTTPS, WSS, TLS sockets, gRPC over TLS):
+		exempt from export compliance documentation, so App Store Connect skips the question.
+	-->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
 	<key>UTExportedTypeDeclarations</key>

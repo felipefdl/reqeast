@@ -1,9 +1,9 @@
-Neu: gRPC. Unary- und Streaming-RPCs, Server Reflection, lokale Proto-Bibliothek und Hex-Nachrichtenmodus. Proto-Bundles synchronisieren sich über iCloud. Shortcuts-Aktion "Send gRPC Request" für Unary-Aufrufe.
+Neu: Import von OpenAPI 3.2.
 
-Neu: API-Spezifikationsimport, verknüpfte Sync und Export. Importiere OpenAPI, Postman, Insomnia, Bruno, HAR, AsyncAPI und GraphQL SDL per Einfügen, Datei, URL, Mehrdatei-Bundle oder Git. Verknüpfe ein Projekt mit einer Remote-Spezifikation, prüfe Änderungen und übernimm Updates, ohne lokale Bearbeitungen zu verlieren. Export als OpenAPI 3.1 oder Postman Collection v2.1.
+Verbessert: Der curl-Import nutzt einen vollständigen Shell-Parser, damit Anführungszeichen und Zeilenfortsetzungen wie im Terminal funktionieren. -L, --max-redirs und -m werden in die Weiterleitungs- und Timeout-Einstellungen der Anfrage übernommen, und der -d-Body bleibt genau so, wie er eingefügt wurde.
 
-Neu: jq-Filter für JSON-Antworten. Filtere und transformiere JSON-Bodies in der Antwortansicht.
+Verbessert: Der Projektimport läuft ganz oder gar nicht, übernimmt Umgebungen und synchronisiert sie über iCloud. Wenn ein Zugangsdatum nicht im Schlüsselbund gespeichert werden kann, weist Reqeast darauf hin.
 
-Neu: Lokalisiert in 9 Sprachen (Englisch, Vereinfachtes Chinesisch, Traditionelles Chinesisch, Japanisch, Französisch, Portugiesisch Brasilien, Spanisch, Koreanisch, Deutsch).
+Verbessert: Der Start und die Prüfung großer Spezifikationen blockieren die Oberfläche nicht mehr.
 
-Verbesserte iCloud-Sync-Zuverlässigkeit und Speicherung großer Projekte.
+Behoben: Typografische Striche und Anführungszeichen verändern eingefügte Befehle und JSON nicht mehr. Die Eingabetaste fügt eine neue Umgebung hinzu. Anzahlen werden in jeder Sprache korrekt angezeigt. Das Git-Token-Feld in den Einstellungen ist wieder sichtbar. Übersichtlicheres Layout im Fenster „Neue Anfrage“ und im gRPC-Editor.
