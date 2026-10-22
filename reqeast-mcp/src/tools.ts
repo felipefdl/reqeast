@@ -12,20 +12,43 @@ import {
   formatResponseBody,
 } from "./data-reader.js";
 
-function textResult(data: unknown): { content: Array<{ type: "text"; text: string }> } {
-  return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+type TextResult = {
+  content: Array<{ type: "text"; text: string }>;
+  structuredContent?: Record<string, unknown>;
+};
+
+// Object results also go out as structuredContent so clients can skip re-parsing the text.
+function textResult(data: unknown): TextResult {
+  const text = JSON.stringify(data, null, 2);
+  const result: TextResult = { content: [{ type: "text" as const, text }] };
+  if (typeof data === "object" && data !== null && !Array.isArray(data)) {
+    result.structuredContent = JSON.parse(text) as Record<string, unknown>;
+  }
+  return result;
 }
 
 function errorResult(message: string): { content: Array<{ type: "text"; text: string }>; isError: true } {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 }
 
+// Every tool only reads files Reqeast wrote; none modify state or reach the network.
+const READ_ONLY = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+} as const;
+
 export function registerTools(server: McpServer): void {
   // 1. get_active_context
-  server.tool(
+  server.registerTool(
     "get_active_context",
-    "Get the currently selected project and request in Reqeast, including recent execution history",
-    {},
+    {
+      title: "Get Active Context",
+      description: "Get the currently selected project and request in Reqeast, including recent execution history",
+      inputSchema: {},
+      annotations: READ_ONLY,
+    },
     async () => {
       try {
         const context = readContext();
@@ -56,10 +79,14 @@ export function registerTools(server: McpServer): void {
   );
 
   // 2. get_request_detail
-  server.tool(
+  server.registerTool(
     "get_request_detail",
-    "Get full configuration of a specific request (method, URL, headers, body, auth type, settings)",
-    { requestId: z.string().describe("The request UUID") },
+    {
+      title: "Get Request Detail",
+      description: "Get full configuration of a specific request (method, URL, headers, body, auth type, settings)",
+      inputSchema: { requestId: z.string().describe("The request UUID") },
+      annotations: READ_ONLY,
+    },
     async ({ requestId }) => {
       try {
         const projects = readProjects();
@@ -73,12 +100,16 @@ export function registerTools(server: McpServer): void {
   );
 
   // 3. get_last_response
-  server.tool(
+  server.registerTool(
     "get_last_response",
-    "Get the most recent HTTP response for a request (status, headers, body, timing)",
     {
+      title: "Get Last Response",
+      description: "Get the most recent HTTP response for a request (status, headers, body, timing)",
+      inputSchema: {
       requestId: z.string().describe("The request UUID"),
       includeBody: z.boolean().optional().default(true).describe("Include response body text (default: true)"),
+    },
+      annotations: READ_ONLY,
     },
     async ({ requestId, includeBody }) => {
       try {
@@ -133,12 +164,16 @@ export function registerTools(server: McpServer): void {
   );
 
   // 4. get_request_history
-  server.tool(
+  server.registerTool(
     "get_request_history",
-    "Get recent execution history entries for a request",
     {
+      title: "Get Request History",
+      description: "Get recent execution history entries for a request",
+      inputSchema: {
       requestId: z.string().describe("The request UUID"),
       limit: z.number().optional().default(10).describe("Max entries to return (default: 10)"),
+    },
+      annotations: READ_ONLY,
     },
     async ({ requestId, limit }) => {
       try {
@@ -153,10 +188,14 @@ export function registerTools(server: McpServer): void {
   );
 
   // 5. list_projects
-  server.tool(
+  server.registerTool(
     "list_projects",
-    "List all projects in Reqeast with request counts",
-    {},
+    {
+      title: "List Projects",
+      description: "List all projects in Reqeast with request counts",
+      inputSchema: {},
+      annotations: READ_ONLY,
+    },
     async () => {
       try {
         const projects = readProjects();
@@ -174,10 +213,14 @@ export function registerTools(server: McpServer): void {
   );
 
   // 6. list_requests
-  server.tool(
+  server.registerTool(
     "list_requests",
-    "List all requests in a project with type and URL summary",
-    { projectId: z.string().describe("The project UUID") },
+    {
+      title: "List Requests",
+      description: "List all requests in a project with type and URL summary",
+      inputSchema: { projectId: z.string().describe("The project UUID") },
+      annotations: READ_ONLY,
+    },
     async ({ projectId }) => {
       try {
         const projects = readProjects();
@@ -215,10 +258,14 @@ export function registerTools(server: McpServer): void {
   );
 
   // 7. get_environment
-  server.tool(
+  server.registerTool(
     "get_environment",
-    "Get environment variables for a project (secret values are redacted)",
-    { projectId: z.string().describe("The project UUID") },
+    {
+      title: "Get Environment",
+      description: "Get environment variables for a project (secret values are redacted)",
+      inputSchema: { projectId: z.string().describe("The project UUID") },
+      annotations: READ_ONLY,
+    },
     async ({ projectId }) => {
       try {
         const envData = readEnvironments();
@@ -252,11 +299,15 @@ export function registerTools(server: McpServer): void {
   );
 
   // 8. get_cookies
-  server.tool(
+  server.registerTool(
     "get_cookies",
-    "Get the cookie jar contents (all stored cookies from HTTP responses)",
     {
+      title: "Get Cookies",
+      description: "Get the cookie jar contents (all stored cookies from HTTP responses)",
+      inputSchema: {
       domain: z.string().optional().describe("Filter cookies by domain (optional)"),
+    },
+      annotations: READ_ONLY,
     },
     async ({ domain }) => {
       try {
