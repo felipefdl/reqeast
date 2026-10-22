@@ -107,6 +107,7 @@ struct SpecImportPasteSourceView: View {
                 .foregroundStyle(.secondary)
 
             TextEditor(text: $pasteText)
+                .devTextInput()
                 .font(.system(.body, design: .monospaced))
                 .frame(minHeight: 160)
                 #if os(macOS)

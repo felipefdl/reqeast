@@ -19,6 +19,35 @@ enum ImportFolderStrategy: String, CaseIterable {
     }
 }
 
+/// Result of importing one project document. `credentialFailureCount` is the number of
+/// requests whose credentials could not be written to the Keychain after the commit.
+struct ImportOutcome {
+    var project: Project
+    var credentialFailureCount: Int
+}
+
+/// Result of importing a bundle. Counts aggregate across all imported projects.
+struct BundleImportOutcome {
+    var projects: [Project]
+    var credentialFailureCount: Int
+}
+
+enum ImportFailure: Error, LocalizedError {
+    /// A bundle import failed after earlier projects were already committed.
+    case bundlePartiallyImported(importedCount: Int, totalCount: Int, cause: any Error)
+
+    var errorDescription: String? {
+        switch self {
+        case let .bundlePartiallyImported(importedCount, totalCount, cause):
+            let detail = (cause as? LocalizedError)?.errorDescription ?? cause.localizedDescription
+            let format = String(
+                localized: "Imported \(importedCount) of \(totalCount) projects before an error stopped the import. \(detail)"
+            )
+            return format
+        }
+    }
+}
+
 enum ImportExportService {
 
     // MARK: - Export
@@ -127,8 +156,10 @@ enum ImportExportService {
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
 
         guard let data = try? Data(contentsOf: url) else { return nil }
-        let fileName = url.lastPathComponent
+        return parseImportData(data, fileName: url.lastPathComponent)
+    }
 
+    static func parseImportData(_ data: Data, fileName: String) -> ParsedImport? {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
 
@@ -143,16 +174,26 @@ enum ImportExportService {
         return nil
     }
 
+    /// True when `data` is a Reqeast project export (single document or bundle) rather than an API spec.
+    static func isReqeastProjectFile(_ data: Data) -> Bool {
+        let whitespace: Set<UInt8> = [0x20, 0x09, 0x0A, 0x0D]
+        guard data.first(where: { !whitespace.contains($0) }) == UInt8(ascii: "{") else { return false }
+        return parseImportData(data, fileName: "") != nil
+    }
+
     // MARK: - Import Execution
 
+    /// Builds the remapped project and commits it atomically with `store.performBulkImport`.
+    /// Keychain credentials are written only after a successful commit.
     @MainActor
     static func performImport(
         document: ExportDocument,
         store: ProjectStore,
         importCredentials: Bool,
         importSecrets: Bool,
-        folderStrategy: ImportFolderStrategy
-    ) -> Project {
+        folderStrategy: ImportFolderStrategy,
+        projectFolderId: UUID? = nil
+    ) throws -> ImportOutcome {
         let newProjectId = UUID()
         let now = Date()
 
@@ -190,9 +231,9 @@ enum ImportExportService {
 
         // Remap requests
         var newRequests: [Request] = []
+        var pendingCredentials: [(requestId: UUID, credentials: RequestCredentials)] = []
         for exported in document.requests {
             var request = exported.request
-            let oldRequestId = request.id
             request.id = UUID()
             request.projectId = newProjectId
             request.createdAt = now
@@ -208,12 +249,9 @@ enum ImportExportService {
 
             newRequests.append(request)
 
-            // Import credentials
             if importCredentials, let credentials = exported.credentials {
-                try? KeychainService.shared.saveCredentials(credentials, for: request.id)
+                pendingCredentials.append((request.id, credentials))
             }
-
-            _ = oldRequestId // suppress unused warning
         }
 
         // Remap environments
@@ -238,31 +276,36 @@ enum ImportExportService {
         // Build the new project
         var newProject = document.project
         newProject.id = newProjectId
-        newProject.folderId = nil
+        newProject.folderId = projectFolderId
         newProject.createdAt = now
         newProject.updatedAt = now
 
-        // Add everything to the store
-        store.addProject(newProject)
-        for folder in newFolders {
-            store.addRequestFolder(folder)
-        }
-        for request in newRequests {
-            store.addRequest(request)
-        }
-        for env in newEnvironments {
-            store.environments.append(env)
+        try store.performBulkImport(
+            project: newProject,
+            folders: newFolders,
+            requests: newRequests,
+            environments: newEnvironments
+        )
+
+        // Credentials go to the Keychain only once the import is committed.
+        var credentialFailureCount = 0
+        for pending in pendingCredentials {
+            do {
+                try KeychainService.shared.saveCredentials(pending.credentials, for: pending.requestId)
+            } catch {
+                credentialFailureCount += 1
+            }
         }
 
-        if newProject.iconURL != nil {
-            ProjectIconService.shared.downloadMissingIcons(for: [newProject])
-        }
-
-        return newProject
+        return ImportOutcome(project: newProject, credentialFailureCount: credentialFailureCount)
     }
 
     // MARK: - Bundle Import
 
+    /// Imports each project atomically. Project folders are persisted through store APIs and
+    /// assigned before each project commit. If a project fails, project folders created by this
+    /// call that no imported project uses are removed and `ImportFailure.bundlePartiallyImported`
+    /// (or the underlying error when nothing was imported) is thrown.
     @MainActor
     static func performBundleImport(
         bundle: ExportBundle,
@@ -270,36 +313,44 @@ enum ImportExportService {
         importCredentials: Bool,
         importSecrets: Bool,
         folderStrategy: ImportFolderStrategy
-    ) -> [Project] {
-        // Recreate project folders with fresh IDs
+    ) throws -> BundleImportOutcome {
         var projectFolderIdMap: [UUID: UUID] = [:]
+        var createdFolders: [ProjectFolder] = []
         for folder in bundle.projectFolders {
             let newFolder = ProjectFolder(name: folder.name, color: folder.color)
             projectFolderIdMap[folder.id] = newFolder.id
+            createdFolders.append(newFolder)
             store.addFolder(newFolder)
         }
 
-        // Import each project document (performImport clears folderId)
-        var imported = bundle.projects.map { document in
-            performImport(
-                document: document,
-                store: store,
-                importCredentials: importCredentials,
-                importSecrets: importSecrets,
-                folderStrategy: folderStrategy
-            )
-        }
-
-        // Remap project folderId using the original document values
-        for (index, document) in bundle.projects.enumerated() {
-            if let oldFolderId = document.project.folderId,
-               let newFolderId = projectFolderIdMap[oldFolderId] {
-                imported[index].folderId = newFolderId
-                store.updateProject(imported[index])
+        var imported: [Project] = []
+        var credentialFailureCount = 0
+        for document in bundle.projects {
+            let targetFolderId = document.project.folderId.flatMap { projectFolderIdMap[$0] }
+            do {
+                let outcome = try performImport(
+                    document: document,
+                    store: store,
+                    importCredentials: importCredentials,
+                    importSecrets: importSecrets,
+                    folderStrategy: folderStrategy,
+                    projectFolderId: targetFolderId
+                )
+                imported.append(outcome.project)
+                credentialFailureCount += outcome.credentialFailureCount
+            } catch {
+                let usedFolderIds = Set(imported.compactMap(\.folderId))
+                for folder in createdFolders where !usedFolderIds.contains(folder.id) {
+                    store.deleteFolder(folder)
+                }
+                if imported.isEmpty { throw error }
+                throw ImportFailure.bundlePartiallyImported(
+                    importedCount: imported.count, totalCount: bundle.projects.count, cause: error
+                )
             }
         }
 
-        return imported
+        return BundleImportOutcome(projects: imported, credentialFailureCount: credentialFailureCount)
     }
 
     // MARK: - Helpers

@@ -42,6 +42,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        // Developer tool: smart dashes/quotes would turn `--flag` into an en dash and break pasted curl commands and JSON.
+        // Set (not register) so a user's global typing preferences cannot re-enable them inside the app.
+        for key in [
+            "NSAutomaticDashSubstitutionEnabled",
+            "NSAutomaticQuoteSubstitutionEnabled",
+            "NSAutomaticTextReplacementEnabled",
+            "NSAutomaticSpellingCorrectionEnabled",
+        ] {
+            UserDefaults.standard.set(false, forKey: key)
+        }
         NSWindow.allowsAutomaticWindowTabbing = false
         NSApp.setActivationPolicy(.regular)
         if isScreenshotOrUITestLaunch {
@@ -246,11 +256,9 @@ struct ReqeastApp: App {
             SpecSyncScheduler.shared.configure(store: ProjectStore.shared)
             SpecSyncScheduler.shared.start()
         }
-        // Warm up HttpService on a background thread at launch.
-        // HttpClient() creates a tokio multi-threaded runtime which takes ~1-3s on iOS.
-        // Without this, the runtime is created lazily on the main thread when the user
-        // first selects a request, freezing the UI.
-        Task.detached(priority: .userInitiated) {
+        // Warm up HttpService at launch: HttpClient() creates a tokio multi-threaded runtime
+        // (~1-3s on iOS). `warmUp` is `@concurrent`, so the build runs off the main actor.
+        Task(priority: .userInitiated) {
             await HttpService.warmUp()
         }
         #if DEBUG

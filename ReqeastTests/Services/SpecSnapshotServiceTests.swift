@@ -431,7 +431,8 @@ struct SpecSnapshotServiceTests {
         let sourceURL = URL(string: "https://example.test/openapi.yaml")!
 
         let fetchService = makeMockFetchService { request in
-            #expect(request.url?.host == "example.test")
+            #expect(request.value(forHTTPHeaderField: "Host") == "example.test")
+            #expect(request.url?.path == "/openapi.yaml")
             return mockOKResponse(for: request, body: bytes)
         }
         let originalFetch = SafeFetchService.shared

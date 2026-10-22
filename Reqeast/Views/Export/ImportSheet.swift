@@ -14,6 +14,9 @@ struct ImportSheet: View {
     @State private var importCredentials = true
     @State private var importSecrets = true
     @State private var folderStrategy: ImportFolderStrategy = .mergeByName
+    @State private var importError: String?
+    @State private var showCredentialWarning = false
+    @State private var importedProject: Project?
 
     private var document: ExportDocument { result.document }
     private var hasCredentials: Bool { document.requests.contains { $0.credentials != nil } }
@@ -22,10 +25,32 @@ struct ImportSheet: View {
 
     var body: some View {
         #if os(macOS)
-        macOSBody
+        macOSBody.alert(
+            "Credentials not imported",
+            isPresented: $showCredentialWarning,
+            actions: credentialAlertActions,
+            message: credentialAlertMessage
+        )
         #else
-        iOSBody
+        iOSBody.alert(
+            "Credentials not imported",
+            isPresented: $showCredentialWarning,
+            actions: credentialAlertActions,
+            message: credentialAlertMessage
+        )
         #endif
+    }
+
+    @ViewBuilder
+    private func credentialAlertActions() -> some View {
+        Button("OK") {
+            dismiss()
+            if let importedProject { onImported(importedProject) }
+        }
+    }
+
+    private func credentialAlertMessage() -> some View {
+        Text("The project was imported, but some credentials could not be saved to the Keychain. The affected requests were imported without them.")
     }
 
     // MARK: - macOS
@@ -95,7 +120,15 @@ struct ImportSheet: View {
         fileInfoSection
         versionWarning
         requestPreview
+        environmentPreview
         optionsSection
+        if let importError {
+            Text(importError)
+                .font(.callout)
+                .foregroundStyle(.red)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     @ViewBuilder
@@ -139,6 +172,14 @@ struct ImportSheet: View {
                 }
                 .frame(maxHeight: 180)
             }
+        }
+    }
+
+    @ViewBuilder
+    private var environmentPreview: some View {
+        if !document.environments.isEmpty {
+            Text("Environments (\(document.environments.count))")
+                .font(.subheadline.weight(.medium))
         }
     }
 
@@ -199,14 +240,24 @@ struct ImportSheet: View {
     }
 
     private func performImport() {
-        let imported = ImportExportService.performImport(
-            document: document,
-            store: store,
-            importCredentials: importCredentials && hasCredentials,
-            importSecrets: importSecrets,
-            folderStrategy: folderStrategy
-        )
-        dismiss()
-        onImported(imported)
+        do {
+            let outcome = try ImportExportService.performImport(
+                document: document,
+                store: store,
+                importCredentials: importCredentials && hasCredentials,
+                importSecrets: importSecrets,
+                folderStrategy: folderStrategy
+            )
+            importError = nil
+            if outcome.credentialFailureCount > 0 {
+                importedProject = outcome.project
+                showCredentialWarning = true
+            } else {
+                dismiss()
+                onImported(outcome.project)
+            }
+        } catch {
+            importError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
     }
 }

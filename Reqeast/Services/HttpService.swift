@@ -9,11 +9,11 @@ import os
 private let logger = Logger(subsystem: "app.reqeast", category: "HttpService")
 
 final class HttpService: Sendable {
-    static let shared = HttpService()
+    nonisolated static let shared = HttpService()
 
     private let client: HttpClient?
 
-    private init() {
+    nonisolated private init() {
         do {
             self.client = try HttpClient()
         } catch {
@@ -21,10 +21,6 @@ final class HttpService: Sendable {
             self.client = nil
         }
         initLogging()
-    }
-
-    static func warmUp() {
-        _ = shared
     }
 
     func send(
@@ -222,17 +218,8 @@ final class HttpService: Sendable {
             cookies: CookieStore.shared.cookiesForUrl(finalUrl)
         )
 
-        guard let client else {
-            return .failure(NSError(domain: "app.reqeast", code: -1, userInfo: [
-                NSLocalizedDescriptionKey: "HTTP client failed to initialize"
-            ]))
-        }
-
         do {
-            // Background the synchronous UniFFI call so the caller's actor isn't blocked.
-            let rustResponse = try await Task.detached(priority: .userInitiated) {
-                try client.send(config: config)
-            }.value
+            let rustResponse = try await perform(config)
 
             let responseHeaders = rustResponse.headers.map {
                 KeyValueEntry(key: $0.key, value: $0.value)
@@ -278,5 +265,26 @@ final class HttpService: Sendable {
         } catch {
             return .failure(error)
         }
+    }
+}
+
+extension HttpService {
+    /// Builds the shared client (a tokio multi-threaded runtime, ~1-3 s on iOS) off the main
+    /// actor so the first request selection doesn't freeze the UI.
+    @concurrent
+    static func warmUp() async {
+        _ = shared
+    }
+
+    /// Sends a prepared request on the shared Rust client. `@concurrent` because `HttpClient.send`
+    /// is a synchronous UniFFI call that would block the caller's actor for the whole round trip.
+    @concurrent
+    func perform(_ config: HttpRequestConfig) async throws -> HttpResponse {
+        guard let client else {
+            throw NSError(domain: "app.reqeast", code: -1, userInfo: [
+                NSLocalizedDescriptionKey: "HTTP client failed to initialize"
+            ])
+        }
+        return try client.send(config: config)
     }
 }

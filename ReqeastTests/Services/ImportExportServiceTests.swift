@@ -76,6 +76,35 @@ struct ImportExportServiceTests {
         #expect(document.environments[0].environment.variables.count == 2)
     }
 
+    // MARK: - Reqeast Project File Detection
+
+    @Test func detectsReqeastProjectDocumentAndBundle() throws {
+        let project = sampleProject()
+        let single = try ImportExportService.prepareExportData(
+            project: project, requests: sampleRequests(projectId: project.id), requestFolders: [],
+            environments: [], includeCredentials: false, includeSecrets: false
+        )
+        #expect(ImportExportService.isReqeastProjectFile(single))
+
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let document = try decoder.decode(ExportDocument.self, from: single)
+        let bundle = ExportBundle(
+            version: ExportBundle.currentVersion, exportedAt: Date(), appVersion: "1.0",
+            projects: [document], projectFolders: []
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        #expect(ImportExportService.isReqeastProjectFile(try encoder.encode(bundle)))
+    }
+
+    @Test func doesNotDetectSpecsAsReqeastProjectFile() {
+        let openapi = Data(#"{"openapi":"3.0.0","info":{"title":"T","version":"1"},"paths":{}}"#.utf8)
+        #expect(!ImportExportService.isReqeastProjectFile(openapi))
+        #expect(!ImportExportService.isReqeastProjectFile(Data("openapi: 3.0.0".utf8)))
+        #expect(!ImportExportService.isReqeastProjectFile(Data()))
+    }
+
     // MARK: - Message History Stripped
 
     @Test func messageHistoryStrippedOnExport() throws {
@@ -186,10 +215,10 @@ struct ImportExportServiceTests {
         let document = try decoder.decode(ExportDocument.self, from: data)
 
         let store = ProjectStore.mock()
-        let imported = ImportExportService.performImport(
+        let imported = try ImportExportService.performImport(
             document: document, store: store,
             importCredentials: false, importSecrets: true, folderStrategy: .createNew
-        )
+        ).project
 
         #expect(imported.id != project.id)
 
@@ -239,10 +268,10 @@ struct ImportExportServiceTests {
         let document = try decoder.decode(ExportDocument.self, from: data)
 
         let store = ProjectStore.mock()
-        let imported = ImportExportService.performImport(
+        let imported = try ImportExportService.performImport(
             document: document, store: store,
             importCredentials: false, importSecrets: false, folderStrategy: .createNew
-        )
+        ).project
 
         let importedFolders = store.requestFolders(for: imported.id)
         let importedRequests = store.requests(for: imported.id)
@@ -323,10 +352,10 @@ struct ImportExportServiceTests {
         let bundle = try decoder.decode(ExportBundle.self, from: data)
 
         let targetStore = ProjectStore.mock()
-        let imported = ImportExportService.performBundleImport(
+        let imported = try ImportExportService.performBundleImport(
             bundle: bundle, store: targetStore,
             importCredentials: false, importSecrets: false, folderStrategy: .createNew
-        )
+        ).projects
 
         #expect(imported.count == 2)
         #expect(targetStore.projects.count == 2)
@@ -364,10 +393,10 @@ struct ImportExportServiceTests {
         #expect(document.project.folderId == folder.id)
 
         let store = ProjectStore.mock()
-        let imported = ImportExportService.performImport(
+        let imported = try ImportExportService.performImport(
             document: document, store: store,
             importCredentials: false, importSecrets: false, folderStrategy: .createNew
-        )
+        ).project
 
         // But imported project should have nil folderId
         #expect(imported.folderId == nil)
@@ -426,10 +455,10 @@ struct ImportExportServiceTests {
         let bundle = try decoder.decode(ExportBundle.self, from: data)
 
         let targetStore = ProjectStore.mock()
-        let imported = ImportExportService.performBundleImport(
+        let imported = try ImportExportService.performBundleImport(
             bundle: bundle, store: targetStore,
             importCredentials: false, importSecrets: false, folderStrategy: .createNew
-        )
+        ).projects
 
         // Project folders should be recreated with fresh IDs
         #expect(targetStore.folders.count == 1)
@@ -513,10 +542,10 @@ struct ImportExportServiceTests {
         let document = try decoder.decode(ExportDocument.self, from: data)
 
         let store = ProjectStore.mock()
-        let imported = ImportExportService.performImport(
+        let imported = try ImportExportService.performImport(
             document: document, store: store,
             importCredentials: false, importSecrets: false, folderStrategy: .noFolders
-        )
+        ).project
 
         let importedFolders = store.requestFolders(for: imported.id)
         let importedRequests = store.requests(for: imported.id)
@@ -524,5 +553,88 @@ struct ImportExportServiceTests {
         #expect(importedFolders.isEmpty)
         #expect(importedRequests.count == 1)
         #expect(importedRequests[0].folderId == nil)
+    }
+
+    // MARK: - Atomic Import
+
+    @MainActor
+    private func sampleDocument() throws -> (document: ExportDocument, environmentCount: Int) {
+        let project = sampleProject()
+        let environments = sampleEnvironments(projectId: project.id)
+        let data = try ImportExportService.prepareExportData(
+            project: project, requests: sampleRequests(projectId: project.id), requestFolders: [],
+            environments: environments, includeCredentials: false, includeSecrets: true
+        )
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return (try decoder.decode(ExportDocument.self, from: data), environments.count)
+    }
+
+    @Test @MainActor func importPersistsAndQueuesEnvironments() throws {
+        let (document, environmentCount) = try sampleDocument()
+        let store = ProjectStore.mock()
+        let sync = CloudSyncService.shared
+        store.bulkImportSaveLocalCallCount = 0
+        sync.queueSaveBatchCallCount = 0
+        let dirtyBefore = sync.dirtyRecordIDs
+
+        let outcome = try ImportExportService.performImport(
+            document: document, store: store,
+            importCredentials: false, importSecrets: true, folderStrategy: .createNew
+        )
+
+        let importedEnvironments = store.environments.filter { $0.projectId == outcome.project.id }
+        #expect(importedEnvironments.count == environmentCount)
+        #expect(outcome.credentialFailureCount == 0)
+        #expect(store.bulkImportSaveLocalCallCount == 1)
+        #expect(sync.queueSaveBatchCallCount == 1)
+        let newlyDirty = sync.dirtyRecordIDs.subtracting(dirtyBefore)
+        for env in importedEnvironments {
+            #expect(newlyDirty.contains("ApiEnvironment/\(env.id.uuidString)"))
+        }
+    }
+
+    @Test @MainActor func importCommitFailureThrowsAndLeavesStoreUnchanged() throws {
+        let (document, _) = try sampleDocument()
+        let existing = Project(name: "Existing")
+        let store = ProjectStore.mock(projects: [existing])
+        store.bulkImportSaveLocalShouldFail = true
+
+        #expect(throws: BulkImportError.localPersistFailed) {
+            try ImportExportService.performImport(
+                document: document, store: store,
+                importCredentials: false, importSecrets: true, folderStrategy: .createNew
+            )
+        }
+
+        #expect(store.projects == [existing])
+        #expect(store.requests.isEmpty)
+        #expect(store.environments.isEmpty)
+    }
+
+    @Test @MainActor func bundleImportFailureRemovesUnusedProjectFolders() throws {
+        let folder = ProjectFolder(name: "Team")
+        var project = Project(name: "Foldered")
+        project.folderId = folder.id
+        let sourceStore = ProjectStore.mock(projects: [project], folders: [folder])
+        let data = try ImportExportService.prepareExportAllData(
+            store: sourceStore, includeCredentials: false, includeSecrets: false
+        )
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let bundle = try decoder.decode(ExportBundle.self, from: data)
+
+        let targetStore = ProjectStore.mock()
+        targetStore.bulkImportSaveLocalShouldFail = true
+
+        #expect(throws: BulkImportError.localPersistFailed) {
+            try ImportExportService.performBundleImport(
+                bundle: bundle, store: targetStore,
+                importCredentials: false, importSecrets: false, folderStrategy: .createNew
+            )
+        }
+
+        #expect(targetStore.projects.isEmpty)
+        #expect(targetStore.folders.isEmpty)
     }
 }

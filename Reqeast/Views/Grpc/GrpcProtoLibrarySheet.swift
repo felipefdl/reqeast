@@ -141,7 +141,7 @@ struct GrpcProtoLibrarySheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(bundle.name)
                             .font(.headline)
-                        Text("\(bundle.entryFile) · \(bundle.fileCount) file\(bundle.fileCount == 1 ? "" : "s")")
+                        Text("\(bundle.entryFile) · \(bundle.fileCount) files")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if bundle.isReadOnlyDueToMissingAsset {
@@ -179,7 +179,7 @@ struct GrpcProtoLibrarySheet: View {
     @ViewBuilder
     private var importConfirmationSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Import \(pendingImportURLs.count) file\(pendingImportURLs.count == 1 ? "" : "s")")
+            Text("Import \(pendingImportURLs.count) files")
                 .font(.headline)
 
             TextField("Bundle name", text: $importName)

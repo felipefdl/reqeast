@@ -115,6 +115,9 @@ struct ProtocolPickerSheet: View {
                     Text(description)
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
 
                 Spacer()
@@ -125,6 +128,7 @@ struct ProtocolPickerSheet: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
             .contentShape(.rect)
         }
         .buttonStyle(.glass)

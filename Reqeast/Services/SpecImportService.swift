@@ -111,6 +111,12 @@ enum SpecImportService {
         _ request: SpecImportRequest,
         options: SpecImportOptions = .default
     ) async throws -> SpecImportPreview {
+        if ImportExportService.isReqeastProjectFile(request.bytes) {
+            throw SpecImportError.UnsupportedFormat(
+                String(localized: "This is a Reqeast project file, not an API spec. Close this sheet and use Import Project instead (File menu on macOS, Add menu on iOS).")
+            )
+        }
+
         let resolvedHint: SpecSourceHint = if SpecImportHelpers.isPostmanCollection(request.bytes) {
             .postman
         } else if SpecImportHelpers.isHarLog(request.bytes) {
@@ -154,7 +160,7 @@ enum SpecImportService {
         return SpecImportPreview(
             projectName: mapped.project.name,
             operationCount: mapped.requests.count,
-            warnings: parseResult.warnings + mapped.warnings,
+            warnings: mapped.warnings,
             mapped: mapped,
             bytes: request.bytes,
             sourceHint: resolvedHint,

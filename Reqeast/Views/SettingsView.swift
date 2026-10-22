@@ -113,6 +113,7 @@ struct SettingsView: View {
                 HStack {
                     TextField("github.mycompany.com", text: $newTrustedHost)
                         .textFieldStyle(.roundedBorder)
+                        .devTextInput()
                     Button("Add") {
                         addTrustedHost()
                     }

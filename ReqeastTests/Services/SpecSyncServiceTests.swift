@@ -853,7 +853,8 @@ struct SpecSyncServiceTests {
         let fingerprint = parseResult.contentFingerprint
 
         let fetchService = makeMockFetchService { request in
-            #expect(request.url?.absoluteString == sourceURL)
+            #expect(request.value(forHTTPHeaderField: "Host") == "example.test")
+            #expect(request.url?.path == "/petstore.yaml")
             return mockOKResponse(for: request, body: fixtureBytes)
         }
         let originalFetch = SafeFetchService.shared
@@ -904,7 +905,8 @@ struct SpecSyncServiceTests {
         )
 
         let fetchService = makeMockFetchService { request in
-            #expect(request.url?.absoluteString == sourceURL)
+            #expect(request.value(forHTTPHeaderField: "Host") == "example.test")
+            #expect(request.url?.path == URL(string: sourceURL)?.path)
             return mockOKResponse(for: request, body: fixtureBytes)
         }
         let originalFetch = SafeFetchService.shared

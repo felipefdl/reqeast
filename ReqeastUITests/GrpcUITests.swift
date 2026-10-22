@@ -135,9 +135,12 @@ final class GrpcUITests: XCTestCase {
             UITestHelpers.press(menuItem)
         }
         #else
-        let newRequestButton = app.buttons["New Request"].firstMatch
-        XCTAssertTrue(newRequestButton.waitForExistence(timeout: 5), "New Request button should exist")
-        UITestHelpers.press(newRequestButton)
+        let addMenu = app.buttons["add-request-menu"].firstMatch
+        XCTAssertTrue(addMenu.waitForExistence(timeout: 5), "Add request menu should exist")
+        UITestHelpers.press(addMenu)
+        let chooseProtocol = app.buttons["Choose Protocol…"].firstMatch
+        XCTAssertTrue(chooseProtocol.waitForExistence(timeout: 5), "Choose Protocol menu item should exist")
+        UITestHelpers.press(chooseProtocol)
         #endif
 
         let grpcOption = app.buttons["protocol-picker-grpc"].firstMatch

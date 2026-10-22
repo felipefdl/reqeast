@@ -29,7 +29,7 @@ Keep files under ~150 lines. Split by extension (`CloudSyncService+SendHandling.
 ## UniFFI Integration
 
 - Rust exposes networking via proc-macro UniFFI (`#[uniffi::export]`, `Record`, `Enum`). No UDL.
-- Synchronous FFI blocks the calling executor. Offload with **`@concurrent`** functions (structured concurrency, inherits caller priority). **Do not add new `Task.detached`** — legacy only (`HttpService.send` still uses it; migrate to `@concurrent` when touching that path).
+- Synchronous FFI blocks the calling executor. Offload with **`@concurrent`** functions (structured concurrency, inherits caller priority). Never use `Task.detached`. HTTP sends go through `HttpService.perform` (shared client, `@concurrent`).
 - Pattern (see `JqFilterService`, `SpecImportService.parseSpecOnBackground`, `SpecExportService.exportOnBackground`):
 
 ```swift

@@ -14,6 +14,9 @@ struct ImportBundleSheet: View {
     @State private var importCredentials = true
     @State private var importSecrets = true
     @State private var folderStrategy: ImportFolderStrategy = .createNew
+    @State private var importError: String?
+    @State private var showCredentialWarning = false
+    @State private var importedProjects: [Project] = []
 
     private var bundle: ExportBundle { result.bundle }
 
@@ -37,12 +40,38 @@ struct ImportBundleSheet: View {
         bundle.projects.reduce(0) { $0 + $1.requests.count }
     }
 
+    private var totalEnvironmentCount: Int {
+        bundle.projects.reduce(0) { $0 + $1.environments.count }
+    }
+
     var body: some View {
         #if os(macOS)
-        macOSBody
+        macOSBody.alert(
+            "Credentials not imported",
+            isPresented: $showCredentialWarning,
+            actions: credentialAlertActions,
+            message: credentialAlertMessage
+        )
         #else
-        iOSBody
+        iOSBody.alert(
+            "Credentials not imported",
+            isPresented: $showCredentialWarning,
+            actions: credentialAlertActions,
+            message: credentialAlertMessage
+        )
         #endif
+    }
+
+    @ViewBuilder
+    private func credentialAlertActions() -> some View {
+        Button("OK") {
+            dismiss()
+            onImported(importedProjects)
+        }
+    }
+
+    private func credentialAlertMessage() -> some View {
+        Text("The projects were imported, but some credentials could not be saved to the Keychain. The affected requests were imported without them.")
     }
 
     // MARK: - macOS
@@ -113,6 +142,13 @@ struct ImportBundleSheet: View {
         versionWarning
         projectList
         optionsSection
+        if let importError {
+            Text(importError)
+                .font(.callout)
+                .foregroundStyle(.red)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
     @ViewBuilder
@@ -127,6 +163,11 @@ struct ImportBundleSheet: View {
                 Text("\(totalRequestCount) \(totalRequestCount == 1 ? "request" : "requests") total")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if totalEnvironmentCount > 0 {
+                    Text("\(totalEnvironmentCount) environments total")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -206,14 +247,24 @@ struct ImportBundleSheet: View {
     }
 
     private func performImport() {
-        let imported = ImportExportService.performBundleImport(
-            bundle: bundle,
-            store: store,
-            importCredentials: importCredentials && hasCredentials,
-            importSecrets: importSecrets,
-            folderStrategy: folderStrategy
-        )
-        dismiss()
-        onImported(imported)
+        do {
+            let outcome = try ImportExportService.performBundleImport(
+                bundle: bundle,
+                store: store,
+                importCredentials: importCredentials && hasCredentials,
+                importSecrets: importSecrets,
+                folderStrategy: folderStrategy
+            )
+            importError = nil
+            if outcome.credentialFailureCount > 0 {
+                importedProjects = outcome.projects
+                showCredentialWarning = true
+            } else {
+                dismiss()
+                onImported(outcome.projects)
+            }
+        } catch {
+            importError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        }
     }
 }

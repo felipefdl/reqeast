@@ -142,20 +142,24 @@ enum UITestHelpers {
     }
     #endif
 
+    /// The sidebar toolbar Add control. On macOS it is a menu button whose title is "Add, chevron.pulldown".
+    static func sidebarAddControl(in app: XCUIApplication) -> XCUIElement {
+        #if os(macOS)
+        return app.menuButtons.matching(NSPredicate(format: "title BEGINSWITH 'Add'")).firstMatch
+        #else
+        return app.buttons["Add"].firstMatch
+        #endif
+    }
+
     static func openImportSpecSheet(in app: XCUIApplication) -> XCUIElement {
         #if os(macOS)
         let welcomeImport = app.buttons["welcome-import-spec-button"].firstMatch
         if welcomeImport.waitForExistence(timeout: 2) {
             welcomeImport.click()
         } else {
-            let addMenu = app.menuButtons["Add"].firstMatch
-            let addButton = app.buttons["Add"].firstMatch
-            if addMenu.waitForExistence(timeout: 5) {
-                addMenu.click()
-            } else {
-                XCTAssertTrue(addButton.waitForExistence(timeout: 5), "Add menu should exist in sidebar toolbar")
-                addButton.click()
-            }
+            let addMenu = sidebarAddControl(in: app)
+            XCTAssertTrue(addMenu.waitForExistence(timeout: 5), "Add menu should exist in sidebar toolbar")
+            addMenu.click()
             Thread.sleep(forTimeInterval: 0.2)
 
             let menuItemCandidates: [XCUIElement] = [

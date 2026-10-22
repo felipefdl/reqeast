@@ -47,7 +47,7 @@ final class SpecExportUITests: XCTestCase {
 
         let importButton = sheet.buttons["spec-import-import-button"].firstMatch
         XCTAssertTrue(importButton.waitForExistence(timeout: 5))
-        importButton.tap()
+        UITestHelpers.press(importButton)
 
         let importedRequest = UITestHelpers.requestRow(named: "List all pets", in: app)
         XCTAssertTrue(
@@ -168,7 +168,7 @@ final class SpecExportUITests: XCTestCase {
         let continueButton = sheet.buttons["spec-import-continue-button"].firstMatch
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
         XCTAssertTrue(continueButton.isEnabled, "Continue should be enabled after pasting spec content")
-        continueButton.tap()
+        UITestHelpers.press(continueButton)
         XCTAssertTrue(
             sheet.staticTexts["spec-import-operation-count"].firstMatch.waitForExistence(timeout: 15),
             "Preview operation count should appear after parsing"

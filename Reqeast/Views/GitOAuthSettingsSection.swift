@@ -62,8 +62,11 @@ struct GitOAuthSettingsSection: View {
 
             TextField("Organization or user", text: $owner)
                 .textFieldStyle(.roundedBorder)
+                .devTextInput()
 
             SecureField("Personal access token (optional)", text: $manualToken)
+                .textFieldStyle(.roundedBorder)
+                .devTextInput()
 
             HStack {
                 Button("Sign in with GitHub…") {

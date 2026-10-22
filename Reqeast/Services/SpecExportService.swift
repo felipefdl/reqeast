@@ -78,11 +78,10 @@ enum SpecExportService {
         )
 
         let bindings = SpecSyncService.buildBindings(projectId: project.id, store: store)
-        var diff = try diffSpec(
+        var diff = try await SpecSyncService.diffOnBackground(
             old: specProject,
             new: localProject,
-            bindings: bindings,
-            options: DiffOptions()
+            bindings: bindings
         )
         diff = SpecSyncService.enrichDiffWithConflicts(diff, store: store)
 

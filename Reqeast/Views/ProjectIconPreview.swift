@@ -38,7 +38,7 @@ struct IconURLField: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                TextField("https://example.com/icon.png", text: $iconURLText)
+                TextField(String("https://example.com/icon.png"), text: $iconURLText)
                     #if os(macOS)
                     .textFieldStyle(.roundedBorder)
                     #endif
@@ -66,6 +66,7 @@ struct IconURLField: View {
 
             if let iconError {
                 Text(iconError)
+                    .textSelection(.enabled)
                     .font(.caption)
                     .foregroundStyle(.red)
             }

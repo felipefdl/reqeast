@@ -71,6 +71,15 @@ extension SpecSyncService {
     }
 
     @concurrent
+    static func diffOnBackground(
+        old: NormalizedProject,
+        new: NormalizedProject,
+        bindings: [SpecOperationBinding]
+    ) async throws -> SpecSyncDiff {
+        try diffSpec(old: old, new: new, bindings: bindings, options: DiffOptions())
+    }
+
+    @concurrent
     private static func parseNormalizedProject(
         bytes: Data,
         specLink: SpecLink,
@@ -159,12 +168,7 @@ extension SpecSyncService {
         )
 
         let bindings = buildBindings(projectId: project.id, store: store)
-        var diff = try diffSpec(
-            old: oldProject,
-            new: newProject,
-            bindings: bindings,
-            options: DiffOptions()
-        )
+        var diff = try await diffOnBackground(old: oldProject, new: newProject, bindings: bindings)
         diff = enrichDiffWithConflicts(diff, store: store)
 
         return .diff(diff, newFingerprint: newFingerprint, newBytes: fetchedBytes)

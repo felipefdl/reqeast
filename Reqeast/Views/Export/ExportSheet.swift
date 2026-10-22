@@ -123,6 +123,7 @@ struct ExportSheet: View {
 
         if let exportError {
             Text(exportError)
+                .textSelection(.enabled)
                 .font(.caption)
                 .foregroundStyle(.red)
         }

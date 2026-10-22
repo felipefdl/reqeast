@@ -102,7 +102,7 @@ struct ProjectEditSheet: View {
                         .frame(maxWidth: .infinity)
                         .listRowBackground(Color.clear)
                 }
-                Section { TextField("Project name", text: $name) }
+                Section { TextField("Project name", text: $name).devTextInput() }
                 Section("Image URL (optional)") {
                     IconURLField(iconURLText: $iconURLText, iconError: $iconError, projectId: project.id)
                 }

@@ -60,6 +60,7 @@ struct GrpcBodyEditor: View {
                     Text("Hex").tag(GrpcBodyMode.hex)
                 }
                 .pickerStyle(.segmented)
+                .labelsHidden()
                 .tint(.primary)
                 .frame(maxWidth: 180)
                 .accessibilityIdentifier("grpc-body-mode-picker")

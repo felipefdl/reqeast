@@ -118,9 +118,8 @@ extension IntentExecutionService {
             cookies: []
         )
 
-        let client = try HttpClient()
         return try await intentWithTimeout(seconds: timeout) {
-            let response = try await Task.detached { try client.send(config: config) }.value
+            let response = try await HttpService.shared.perform(config)
             let body = Data(response.body)
             return String(data: body, encoding: .utf8) ?? body.base64EncodedString()
         }

@@ -25,7 +25,7 @@ struct SseConnectionBar: View, RequestDataBindable {
 
     var body: some View {
         HStack(spacing: 8) {
-            TextField("https://example.com/events", text: binding(\.url))
+            TextField(String("https://example.com/events"), text: binding(\.url))
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
                 .focused($isUrlFocused)

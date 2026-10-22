@@ -29,7 +29,7 @@ struct EnvironmentManagerView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if environments.isEmpty {
                         environmentEmptyState
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                     } else {
                         ForEach($environments) { $env in
                             EnvironmentEditorView(environment: $env)
@@ -40,12 +40,9 @@ struct EnvironmentManagerView: View {
                     HStack(spacing: 8) {
                         TextField("New Environment", text: $newEnvName)
                             .devTextInput()
-                        Button("Add") {
-                            let env = ApiEnvironment(projectId: projectId, name: newEnvName)
-                            environments.append(env)
-                            newEnvName = ""
-                        }
-                        .disabled(newEnvName.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .onSubmit(addEnvironment)
+                        Button("Add", action: addEnvironment)
+                            .disabled(newEnvName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
                 .padding(16)
@@ -80,12 +77,9 @@ struct EnvironmentManagerView: View {
                     HStack {
                         TextField("New Environment", text: $newEnvName)
                             .devTextInput()
-                        Button("Add") {
-                            let env = ApiEnvironment(projectId: projectId, name: newEnvName)
-                            environments.append(env)
-                            newEnvName = ""
-                        }
-                        .disabled(newEnvName.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .onSubmit(addEnvironment)
+                        Button("Add", action: addEnvironment)
+                            .disabled(newEnvName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
                 }
             }
@@ -98,6 +92,13 @@ struct EnvironmentManagerView: View {
             }
         }
         #endif
+    }
+
+    private func addEnvironment() {
+        let name = newEnvName.trimmingCharacters(in: .whitespaces)
+        guard !name.isEmpty else { return }
+        environments.append(ApiEnvironment(projectId: projectId, name: name))
+        newEnvName = ""
     }
 
     private var environmentEmptyState: some View {

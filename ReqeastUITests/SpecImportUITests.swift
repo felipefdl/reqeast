@@ -153,7 +153,7 @@ final class SpecImportUITests: XCTestCase {
     private func selectProject(named name: String) {
         let projectRow = UITestHelpers.projectRow(named: name, in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5), "Project \(name) should exist")
-        projectRow.tap()
+        UITestHelpers.press(projectRow)
         Thread.sleep(forTimeInterval: 0.5)
     }
 

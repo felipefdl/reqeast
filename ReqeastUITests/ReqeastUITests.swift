@@ -29,7 +29,7 @@ final class ReqeastUITests: XCTestCase {
     func testSelectProjectShowsRequests() throws {
         let projectRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5))
-        projectRow.tap()
+        UITestHelpers.press(projectRow)
         Thread.sleep(forTimeInterval: 0.5)
 
         let requestRow = UITestHelpers.requestRow(named: "GET Current Weather", in: app)
@@ -39,12 +39,12 @@ final class ReqeastUITests: XCTestCase {
     func testSelectRequestShowsEditor() throws {
         let projectRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5))
-        projectRow.tap()
+        UITestHelpers.press(projectRow)
         Thread.sleep(forTimeInterval: 0.5)
 
         let requestRow = UITestHelpers.requestRow(named: "GET Current Weather", in: app)
         XCTAssertTrue(requestRow.waitForExistence(timeout: 5))
-        requestRow.tap()
+        UITestHelpers.press(requestRow)
         Thread.sleep(forTimeInterval: 0.5)
 
         // The URL bar or editor area should exist
@@ -56,7 +56,7 @@ final class ReqeastUITests: XCTestCase {
         // Select Weather API project
         let weatherRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         XCTAssertTrue(weatherRow.waitForExistence(timeout: 5))
-        weatherRow.tap()
+        UITestHelpers.press(weatherRow)
         Thread.sleep(forTimeInterval: 0.5)
 
         let weatherRequest = app.staticTexts["request-GET Current Weather"].firstMatch
@@ -65,13 +65,13 @@ final class ReqeastUITests: XCTestCase {
         // Navigate back to project list via the Projects button in the sidebar toolbar
         let backButton = app.buttons["Projects"].firstMatch
         XCTAssertTrue(backButton.waitForExistence(timeout: 5), "Projects back button should exist in sidebar")
-        backButton.tap()
+        UITestHelpers.press(backButton)
         Thread.sleep(forTimeInterval: 0.5)
 
         // Select a different project
         let iotRow = UITestHelpers.projectRow(named: "IoT Gateway", in: app)
         XCTAssertTrue(iotRow.waitForExistence(timeout: 5), "IoT Gateway project should appear after navigating back")
-        iotRow.tap()
+        UITestHelpers.press(iotRow)
         Thread.sleep(forTimeInterval: 0.5)
 
         let tcpRequest = app.staticTexts["request-TCP Telemetry Stream"].firstMatch
@@ -79,18 +79,23 @@ final class ReqeastUITests: XCTestCase {
     }
 
     func testCreateProjectSheet() throws {
-        // Look for the Add button in the toolbar
-        let addButton = app.buttons["Add"].firstMatch
-        if addButton.waitForExistence(timeout: 5) {
-            addButton.tap()
-            Thread.sleep(forTimeInterval: 0.5)
+        // The sidebar Add control is a menu; New Project opens the create sheet.
+        let addButton = UITestHelpers.sidebarAddControl(in: app)
+        XCTAssertTrue(addButton.waitForExistence(timeout: 5), "Add menu should exist")
+        UITestHelpers.press(addButton)
+        #if os(macOS)
+        // Scope to the Add popup: File > New Project also matches app.menuItems["New Project"] but sits off screen.
+        let newProject = addButton.menuItems["New Project"].firstMatch
+        #else
+        let newProject = app.buttons["New Project"].firstMatch
+        #endif
+        XCTAssertTrue(newProject.waitForExistence(timeout: 3), "New Project menu item should exist")
+        UITestHelpers.press(newProject)
 
-            // Verify sheet appeared with a text field for project name
-            let sheet = app.sheets.firstMatch
-            let nameField = app.textFields.firstMatch
-            let sheetOrField = sheet.waitForExistence(timeout: 3) || nameField.waitForExistence(timeout: 3)
-            XCTAssertTrue(sheetOrField, "Create project sheet should appear")
-        }
+        let sheet = app.sheets.firstMatch
+        let nameField = app.textFields.firstMatch
+        let sheetOrField = sheet.waitForExistence(timeout: 3) || nameField.waitForExistence(timeout: 3)
+        XCTAssertTrue(sheetOrField, "Create project sheet should appear")
     }
 
     // MARK: - HttpRequestView Tests
@@ -101,7 +106,7 @@ final class ReqeastUITests: XCTestCase {
         // Look for tab buttons (Params, Headers, etc.)
         let headersTab = app.buttons["Headers"].firstMatch
         if headersTab.waitForExistence(timeout: 5) {
-            headersTab.tap()
+            UITestHelpers.press(headersTab)
             Thread.sleep(forTimeInterval: 0.3)
             XCTAssertTrue(headersTab.exists, "Headers tab should be visible after switching")
         }
@@ -132,13 +137,13 @@ final class ReqeastUITests: XCTestCase {
     private func navigateToHttpRequest() {
         let projectRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         if projectRow.waitForExistence(timeout: 5) {
-            projectRow.tap()
+            UITestHelpers.press(projectRow)
             Thread.sleep(forTimeInterval: 0.5)
         }
 
         let requestRow = UITestHelpers.requestRow(named: "GET Current Weather", in: app)
         if requestRow.waitForExistence(timeout: 5) {
-            requestRow.tap()
+            UITestHelpers.press(requestRow)
             Thread.sleep(forTimeInterval: 0.5)
         }
     }

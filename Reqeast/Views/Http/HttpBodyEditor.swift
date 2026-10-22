@@ -307,6 +307,7 @@ struct HttpBodyEditor: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.red)
                 Text(error)
+                    .textSelection(.enabled)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: 0)
