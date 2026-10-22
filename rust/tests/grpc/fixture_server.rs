@@ -6,7 +6,6 @@ use std::thread::{self, JoinHandle};
 
 use tokio::net::TcpListener;
 use tokio::sync::{mpsc as tokio_mpsc, oneshot};
-use tokio_stream;
 use tokio_stream::wrappers::{ReceiverStream, TcpListenerStream};
 use tonic::transport::Server;
 use tonic::{Request, Response, Status};

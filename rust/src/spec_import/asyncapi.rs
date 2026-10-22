@@ -923,7 +923,7 @@ channels:
 "#;
 
     let result = parse_spec(
-      yaml.as_bytes().to_vec(),
+      yaml.as_bytes(),
       SpecSourceHint::Yaml,
       None,
       crate::spec_import::types::SpecParseOptions::default(),

@@ -82,7 +82,7 @@ pub fn parse_fixture(name: &str) -> Result<SpecImportResult, SpecImportError> {
       SpecSourceHint::Yaml
     };
     return parse_spec(
-      bytes,
+      &bytes,
       hint,
       Some(entry.to_string_lossy().into_owned()),
       crate::spec_import::types::SpecParseOptions::default(),
@@ -99,7 +99,7 @@ pub fn parse_fixture(name: &str) -> Result<SpecImportResult, SpecImportError> {
     _ => SpecSourceHint::Yaml,
   };
   parse_spec(
-    bytes,
+    &bytes,
     hint,
     None,
     crate::spec_import::types::SpecParseOptions::default(),

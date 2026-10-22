@@ -5,7 +5,7 @@
 //! output descriptor in thread-local storage for the duration of a unary RPC.
 
 use std::cell::RefCell;
-use std::sync::OnceLock;
+use std::sync::LazyLock;
 
 use prost::bytes::{Buf, BufMut};
 use prost::encoding::{DecodeContext, WireType};
@@ -88,27 +88,29 @@ impl Default for DynamicDecode {
 }
 
 /// Minimal empty message type used only when `ResponseDescriptorScope` was not installed.
-fn fallback_response_descriptor() -> MessageDescriptor {
-  static POOL: OnceLock<DescriptorPool> = OnceLock::new();
-  let pool = POOL.get_or_init(|| {
-    let file = FileDescriptorProto {
-      name: Some("reqeast_internal_fallback.proto".into()),
-      package: Some("reqeast.internal".into()),
-      message_type: vec![DescriptorProto {
-        name: Some("UnsetResponseDescriptor".into()),
-        ..Default::default()
-      }],
-      syntax: Some("proto3".into()),
+///
+/// The proto is a compile-time constant; `fallback_descriptor_is_valid` proves it builds, so
+/// the `expect` below cannot fire at runtime.
+static FALLBACK_DESCRIPTOR: LazyLock<MessageDescriptor> = LazyLock::new(|| {
+  let file = FileDescriptorProto {
+    name: Some("reqeast_internal_fallback.proto".into()),
+    package: Some("reqeast.internal".into()),
+    message_type: vec![DescriptorProto {
+      name: Some("UnsetResponseDescriptor".into()),
       ..Default::default()
-    };
-    let set = FileDescriptorSet { file: vec![file] };
-    DescriptorPool::from_file_descriptor_set(set)
-      .unwrap_or_else(|err| panic!("fallback descriptor pool must be valid: {err}"))
-  });
+    }],
+    syntax: Some("proto3".into()),
+    ..Default::default()
+  };
+  let pool = DescriptorPool::from_file_descriptor_set(FileDescriptorSet { file: vec![file] })
+    .expect("constant fallback descriptor pool is valid");
   pool
     .get_message_by_name("reqeast.internal.UnsetResponseDescriptor")
-    .or_else(|| pool.get_message_by_name(".reqeast.internal.UnsetResponseDescriptor"))
-    .unwrap_or_else(|| panic!("fallback UnsetResponseDescriptor must exist in pool"))
+    .expect("constant fallback message exists in its pool")
+});
+
+fn fallback_response_descriptor() -> MessageDescriptor {
+  FALLBACK_DESCRIPTOR.clone()
 }
 
 impl Message for DynamicDecode {
@@ -138,5 +140,19 @@ impl Message for DynamicDecode {
 
   fn clear(&mut self) {
     self.0.clear();
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn fallback_descriptor_is_valid() {
+    assert_eq!(
+      fallback_response_descriptor().full_name(),
+      "reqeast.internal.UnsetResponseDescriptor"
+    );
+    let _ = DynamicDecode(DynamicMessage::new(fallback_response_descriptor()));
   }
 }

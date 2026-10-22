@@ -182,7 +182,7 @@ mod tests {
     let (method, kind) = resolve_method(&pool, &config.service, &config.method).expect("resolve");
     assert_eq!(kind, GrpcRpcKind::Unary);
 
-    let wire = json_to_wire(r#"{"name":"Reqeast"}"#, &pool, &method.input().full_name()).unwrap();
+    let wire = json_to_wire(r#"{"name":"Reqeast"}"#, &pool, method.input().full_name()).unwrap();
     let message = DynamicMessage::decode(method.input(), wire.as_slice()).unwrap();
     let name = message
       .get_field_by_name("name")

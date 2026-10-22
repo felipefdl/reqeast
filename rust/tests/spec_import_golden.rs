@@ -64,7 +64,7 @@ fn petstore_export_round_trip_ac19() {
     let export_input = export_input_from_normalized(&imported.project);
     let exported = export_openapi(export_input, ExportFormat::Yaml, ExportOpenApiOptions::default()).expect("export");
 
-    let roundtrip = parse_spec(exported, SpecSourceHint::Yaml, None, SpecParseOptions::default()).expect("re-import");
+    let roundtrip = parse_spec(&exported, SpecSourceHint::Yaml, None, SpecParseOptions::default()).expect("re-import");
 
     let imported_project = result_to_json(&imported).get("project").cloned().expect("project");
     let roundtrip_project = result_to_json(&roundtrip).get("project").cloned().expect("project");
@@ -80,7 +80,7 @@ fn postman_nested_export_round_trip_ac20() {
   let imported = parse_fixture("postman-nested").expect("postman-nested should import");
   let export_input = export_input_from_normalized(&imported.project);
   let exported = export_postman(export_input, ExportPostmanOptions::default()).expect("export");
-  let roundtrip = parse_spec(exported, SpecSourceHint::Postman, None, SpecParseOptions::default()).expect("re-import");
+  let roundtrip = parse_spec(&exported, SpecSourceHint::Postman, None, SpecParseOptions::default()).expect("re-import");
 
   let imported_project = result_to_json(&imported).get("project").cloned().expect("project");
   let roundtrip_project = result_to_json(&roundtrip).get("project").cloned().expect("project");
@@ -97,14 +97,14 @@ fn petstore_json_yaml_parity() {
     let json = fs::read(fixtures_dir().join(format!("{version}.input.json"))).expect("json fixture");
 
     let yaml_result = parse_spec(
-      yaml,
+      &yaml,
       SpecSourceHint::Yaml,
       None,
       reqeast_core::spec_import::types::SpecParseOptions::default(),
     )
     .expect("yaml should parse");
     let json_result = parse_spec(
-      json,
+      &json,
       SpecSourceHint::Json,
       None,
       reqeast_core::spec_import::types::SpecParseOptions::default(),

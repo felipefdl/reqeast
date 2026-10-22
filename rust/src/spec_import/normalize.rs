@@ -94,19 +94,28 @@ fn parse_typed_spec(value: &Value) -> Result<V3Spec, SpecImportError> {
     serde_json::from_value(sanitized).map_err(|err| SpecImportError::ParseError(err.to_string()))
   } else if version.starts_with("3.1") {
     let v31: roas::v3_1::spec::Spec =
-      serde_json::from_value(sanitized.clone()).map_err(|err| SpecImportError::ParseError(err.to_string()))?;
-    let mut intermediate = serde_json::to_value(v31).map_err(|err| SpecImportError::ParseError(err.to_string()))?;
-    sanitize_openapi_value_for_v30(&mut intermediate);
-    // roas v3_0::Spec only accepts 3.0.x version strings after the v3.1 round-trip.
-    if let Some(obj) = intermediate.as_object_mut() {
-      obj.insert("openapi".into(), Value::String("3.0.3".into()));
-    }
-    serde_json::from_value(intermediate).map_err(|err| SpecImportError::ParseError(err.to_string()))
+      serde_json::from_value(sanitized).map_err(|err| SpecImportError::ParseError(err.to_string()))?;
+    downgrade_to_v30(serde_json::to_value(v31))
+  } else if version.starts_with("3.2") {
+    let v32: roas::v3_2::spec::Spec =
+      serde_json::from_value(sanitized).map_err(|err| SpecImportError::ParseError(err.to_string()))?;
+    downgrade_to_v30(serde_json::to_value(v32))
   } else {
     Err(SpecImportError::UnsupportedFormat(format!(
       "Unsupported OpenAPI version: {version}"
     )))
   }
+}
+
+/// Re-reads a validated 3.1/3.2 document as the 3.0 model the normalizer walks.
+fn downgrade_to_v30(intermediate: serde_json::Result<Value>) -> Result<V3Spec, SpecImportError> {
+  let mut intermediate = intermediate.map_err(|err| SpecImportError::ParseError(err.to_string()))?;
+  sanitize_openapi_value_for_v30(&mut intermediate);
+  // roas v3_0::Spec only accepts 3.0.x version strings after the 3.1/3.2 round-trip.
+  if let Some(obj) = intermediate.as_object_mut() {
+    obj.insert("openapi".into(), Value::String("3.0.3".into()));
+  }
+  serde_json::from_value(intermediate).map_err(|err| SpecImportError::ParseError(err.to_string()))
 }
 
 fn check_duplicate_operation_ids(spec: &V3Spec) -> Result<(), SpecImportError> {
@@ -116,12 +125,12 @@ fn check_duplicate_operation_ids(spec: &V3Spec) -> Result<(), SpecImportError> {
       continue;
     };
     for operation in operations.values() {
-      if let Some(operation_id) = &operation.operation_id {
-        if !seen.insert(operation_id.clone()) {
-          return Err(SpecImportError::InvalidSpec(format!(
-            "Duplicate operationId: {operation_id}"
-          )));
-        }
+      if let Some(operation_id) = &operation.operation_id
+        && !seen.insert(operation_id.clone())
+      {
+        return Err(SpecImportError::InvalidSpec(format!(
+          "Duplicate operationId: {operation_id}"
+        )));
       }
     }
   }
@@ -158,10 +167,10 @@ fn normalize_v3_spec(
 }
 
 fn extract_icon_url(spec: &V3Spec) -> Option<String> {
-  if let Some(logo) = &spec.info.x_logo {
-    if let Some(url) = normalize_icon_url(&logo.url) {
-      return Some(url);
-    }
+  if let Some(logo) = &spec.info.x_logo
+    && let Some(url) = normalize_icon_url(&logo.url)
+  {
+    return Some(url);
   }
 
   spec
@@ -222,8 +231,8 @@ fn normalize_security_schemes(spec: &V3Spec) -> Vec<NormalizedSecurityScheme> {
 
   schemes
     .iter()
-    .map(|(name, scheme_ref)| {
-      let scheme = scheme_ref.get_item(spec).expect("validated security scheme");
+    .filter_map(|(name, scheme_ref)| {
+      let scheme = scheme_ref.get_item(spec).ok()?;
       let (scheme_type, header_name, query_name, in_location) = match scheme {
         SecurityScheme::HTTP(http) => (format!("http:{}", http.scheme), None, None, None),
         SecurityScheme::ApiKey(api_key) => (
@@ -244,14 +253,14 @@ fn normalize_security_schemes(spec: &V3Spec) -> Vec<NormalizedSecurityScheme> {
         SecurityScheme::OpenIdConnect(_) => ("openIdConnect".into(), None, None, None),
       };
 
-      NormalizedSecurityScheme {
+      Some(NormalizedSecurityScheme {
         name: name.clone(),
         scheme_type,
         description: scheme_description(scheme),
         header_name,
         query_name,
         in_location,
-      }
+      })
     })
     .collect()
 }
@@ -431,18 +440,18 @@ fn collect_operations(
         });
       }
 
-      if let Some(tags) = &operation.tags {
-        if tags.len() > 1 {
-          warnings.push(SpecWarning {
-            code: "MULTIPLE_TAGS".into(),
-            message: format!(
-              "Multiple tags found; using primary tag '{}', ignoring: {}",
-              tags[0],
-              tags[1..].join(", ")
-            ),
-            operation_ref: Some(op_ref.clone()),
-          });
-        }
+      if let Some(tags) = &operation.tags
+        && tags.len() > 1
+      {
+        warnings.push(SpecWarning {
+          code: "MULTIPLE_TAGS".into(),
+          message: format!(
+            "Multiple tags found; using primary tag '{}', ignoring: {}",
+            tags[0],
+            tags[1..].join(", ")
+          ),
+          operation_ref: Some(op_ref.clone()),
+        });
       }
 
       let folder_id = operation
@@ -611,37 +620,33 @@ fn resolve_parameter_value(
     return Ok((json_scalar_to_string(value), ValueSource::FromExample));
   }
 
-  if let Some(media_types) = input.content {
-    if let Some((_, media_type)) = media_types.iter().next() {
-      if let Some(value) = media_type.example.as_ref() {
-        return Ok((json_scalar_to_string(value), ValueSource::FromExample));
-      }
-      if let Some(example_map) = &media_type.examples {
-        if let Some((_, example_ref)) = example_map.iter().next() {
-          if let Ok(example) = example_ref.get_item_with_loader(ctx.spec, ctx.loader) {
-            if let Some(value) = &example.value {
-              return Ok((json_scalar_to_string(value), ValueSource::FromExample));
-            }
-          }
-        }
-      }
+  if let Some(media_types) = input.content
+    && let Some((_, media_type)) = media_types.iter().next()
+  {
+    if let Some(value) = media_type.example.as_ref() {
+      return Ok((json_scalar_to_string(value), ValueSource::FromExample));
+    }
+    if let Some(example_map) = &media_type.examples
+      && let Some((_, example_ref)) = example_map.iter().next()
+      && let Ok(example) = example_ref.get_item_with_loader(ctx.spec, ctx.loader)
+      && let Some(value) = &example.value
+    {
+      return Ok((json_scalar_to_string(value), ValueSource::FromExample));
     }
   }
 
-  if let Some(example_map) = input.examples {
-    if let Some((_, example_ref)) = example_map.iter().next() {
-      if let Ok(example) = example_ref.get_item_with_loader(ctx.spec, ctx.loader) {
-        if let Some(value) = &example.value {
-          return Ok((json_scalar_to_string(value), ValueSource::FromExample));
-        }
-      }
-    }
+  if let Some(example_map) = input.examples
+    && let Some((_, example_ref)) = example_map.iter().next()
+    && let Ok(example) = example_ref.get_item_with_loader(ctx.spec, ctx.loader)
+    && let Some(value) = &example.value
+  {
+    return Ok((json_scalar_to_string(value), ValueSource::FromExample));
   }
 
-  if let Some(schema_ref) = input.schema {
-    if let Some((value, source)) = resolve_schema_example(schema_ref, ctx, input.op_ref, warnings)? {
-      return Ok((value, source));
-    }
+  if let Some(schema_ref) = input.schema
+    && let Some((value, source)) = resolve_schema_example(schema_ref, ctx, input.op_ref, warnings)?
+  {
+    return Ok((value, source));
   }
 
   if !input.required && !ENABLE_OPTIONAL_PARAMETERS {
@@ -704,23 +709,21 @@ fn map_media_type_body(
     return map_example_to_body(base_ct, example);
   }
 
-  if let Some(examples) = &media_type.examples {
-    if let Some((_, example_ref)) = examples.iter().next() {
-      if let Ok(example) = example_ref.get_item_with_loader(ctx.spec, ctx.loader) {
-        if let Some(value) = &example.value {
-          return map_example_to_body(base_ct, value);
-        }
-      }
-    }
+  if let Some(examples) = &media_type.examples
+    && let Some((_, example_ref)) = examples.iter().next()
+    && let Ok(example) = example_ref.get_item_with_loader(ctx.spec, ctx.loader)
+    && let Some(value) = &example.value
+  {
+    return map_example_to_body(base_ct, value);
   }
 
-  if let Some(schema_ref) = &media_type.schema {
-    if let Some((value, source)) = resolve_schema_example(schema_ref, ctx, op_ref, warnings)? {
-      if source == ValueSource::Synthesized {
-        push_synthesized_value_warning(warnings, op_ref, &format!("request body ({base_ct})"));
-      }
-      return map_example_to_body(base_ct, &serde_json::from_str(&value).unwrap_or(Value::String(value)));
+  if let Some(schema_ref) = &media_type.schema
+    && let Some((value, source)) = resolve_schema_example(schema_ref, ctx, op_ref, warnings)?
+  {
+    if source == ValueSource::Synthesized {
+      push_synthesized_value_warning(warnings, op_ref, &format!("request body ({base_ct})"));
     }
+    return map_example_to_body(base_ct, &serde_json::from_str(&value).unwrap_or(Value::String(value)));
   }
 
   warnings.push(SpecWarning {
@@ -853,11 +856,11 @@ fn resolve_schema_value(
     Schema::AllOf(all_of) => {
       let mut merged = serde_json::Map::new();
       for branch in &all_of.all_of {
-        if let Some((value, _)) = resolve_schema_example(branch, ctx, op_ref, warnings)? {
-          if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&value) {
-            for (key, val) in map {
-              merged.insert(key, val);
-            }
+        if let Some((value, _)) = resolve_schema_example(branch, ctx, op_ref, warnings)?
+          && let Ok(Value::Object(map)) = serde_json::from_str::<Value>(&value)
+        {
+          for (key, val) in map {
+            merged.insert(key, val);
           }
         }
       }
@@ -930,10 +933,10 @@ fn resolve_single_schema_value(
       if let Some(default) = &string_schema.default {
         return Ok(Some((default.clone(), ValueSource::FromDefault)));
       }
-      if let Some(values) = &string_schema.enum_values {
-        if let Some(first) = values.first() {
-          return Ok(Some((first.clone(), ValueSource::FromEnum)));
-        }
+      if let Some(values) = &string_schema.enum_values
+        && let Some(first) = values.first()
+      {
+        return Ok(Some((first.clone(), ValueSource::FromEnum)));
       }
       if !ctx.enable_schema_synthesis {
         return Ok(None);
@@ -947,10 +950,10 @@ fn resolve_single_schema_value(
       if let Some(default) = integer_schema.default {
         return Ok(Some((default.to_string(), ValueSource::FromDefault)));
       }
-      if let Some(values) = &integer_schema.enum_values {
-        if let Some(first) = values.first() {
-          return Ok(Some((first.to_string(), ValueSource::FromEnum)));
-        }
+      if let Some(values) = &integer_schema.enum_values
+        && let Some(first) = values.first()
+      {
+        return Ok(Some((first.to_string(), ValueSource::FromEnum)));
       }
       if !ctx.enable_schema_synthesis {
         return Ok(None);
@@ -966,19 +969,22 @@ fn resolve_single_schema_value(
       if let Some(example) = &number_schema.example {
         return Ok(Some((json_scalar_to_string(example), ValueSource::FromExample)));
       }
-      if let Some(default) = number_schema.default {
+      if let Some(default) = &number_schema.default {
         return Ok(Some((default.to_string(), ValueSource::FromDefault)));
       }
-      if let Some(values) = &number_schema.enum_values {
-        if let Some(first) = values.first() {
-          return Ok(Some((first.to_string(), ValueSource::FromEnum)));
-        }
+      if let Some(values) = &number_schema.enum_values
+        && let Some(first) = values.first()
+      {
+        return Ok(Some((first.to_string(), ValueSource::FromEnum)));
       }
       if !ctx.enable_schema_synthesis {
         return Ok(None);
       }
-      let fallback = number_schema.minimum.unwrap_or(0.0);
-      Ok(Some((fallback.to_string(), ValueSource::Synthesized)))
+      let fallback = number_schema
+        .minimum
+        .as_ref()
+        .map_or_else(|| "0".to_string(), |minimum| minimum.to_string());
+      Ok(Some((fallback, ValueSource::Synthesized)))
     }
     SingleSchema::Boolean(boolean_schema) => {
       if let Some(example) = &boolean_schema.example {
@@ -996,12 +1002,12 @@ fn resolve_single_schema_value(
       if let Some(example) = &array_schema.example {
         return Ok(Some((json_scalar_to_string(example), ValueSource::FromExample)));
       }
-      if let Some(items) = &array_schema.items {
-        if let Some((item_value, source)) = resolve_schema_example(items, ctx, op_ref, warnings)? {
-          let array =
-            serde_json::json!([serde_json::from_str::<Value>(&item_value).unwrap_or(Value::String(item_value))]);
-          return Ok(Some((serde_json::to_string(&array).unwrap_or_default(), source)));
-        }
+      if let Some(items) = &array_schema.items
+        && let Some((item_value, source)) = resolve_schema_example(items, ctx, op_ref, warnings)?
+      {
+        let array =
+          serde_json::json!([serde_json::from_str::<Value>(&item_value).unwrap_or(Value::String(item_value))]);
+        return Ok(Some((serde_json::to_string(&array).unwrap_or_default(), source)));
       }
       if !ctx.enable_schema_synthesis {
         return Ok(None);
@@ -1155,29 +1161,29 @@ fn select_oauth2_flow(
   requested_scopes: &[String],
   require_scope_match: bool,
 ) -> Option<(String, Option<String>, Option<String>)> {
-  if let Some(flow) = flows.authorization_code.as_ref() {
-    if oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match) {
-      return Some((
-        "authorizationCode".into(),
-        Some(flow.authorization_url.clone()),
-        Some(flow.token_url.clone()),
-      ));
-    }
+  if let Some(flow) = flows.authorization_code.as_ref()
+    && oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match)
+  {
+    return Some((
+      "authorizationCode".into(),
+      Some(flow.authorization_url.clone()),
+      Some(flow.token_url.clone()),
+    ));
   }
-  if let Some(flow) = flows.implicit.as_ref() {
-    if oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match) {
-      return Some(("implicit".into(), Some(flow.authorization_url.clone()), None));
-    }
+  if let Some(flow) = flows.implicit.as_ref()
+    && oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match)
+  {
+    return Some(("implicit".into(), Some(flow.authorization_url.clone()), None));
   }
-  if let Some(flow) = flows.password.as_ref() {
-    if oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match) {
-      return Some(("password".into(), None, Some(flow.token_url.clone())));
-    }
+  if let Some(flow) = flows.password.as_ref()
+    && oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match)
+  {
+    return Some(("password".into(), None, Some(flow.token_url.clone())));
   }
-  if let Some(flow) = flows.client_credentials.as_ref() {
-    if oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match) {
-      return Some(("clientCredentials".into(), None, Some(flow.token_url.clone())));
-    }
+  if let Some(flow) = flows.client_credentials.as_ref()
+    && oauth2_flow_matches(&flow.scopes, requested_scopes, require_scope_match)
+  {
+    return Some(("clientCredentials".into(), None, Some(flow.token_url.clone())));
   }
 
   None
@@ -1369,6 +1375,27 @@ mod tests {
     assert_eq!(result.project.title, "Test API");
     assert_eq!(result.project.operations.len(), 1);
     assert_eq!(result.project.operations[0].primary_key, "listPets");
+    assert!(!result.content_fingerprint.is_empty());
+  }
+
+  #[test]
+  fn normalizes_openapi_3_2_document() {
+    let spec = json!({
+      "openapi": "3.2.0",
+      "info": { "title": "Three Two API", "version": "1" },
+      "servers": [{ "url": "https://api.example.com" }],
+      "paths": {
+        "/pets": {
+          "get": {
+            "operationId": "listPets",
+            "responses": { "200": { "description": "ok" } }
+          }
+        }
+      }
+    });
+
+    let result = normalize_openapi(spec, SpecParseOptions::default()).expect("normalize 3.2");
+    assert_eq!(result.project.title, "Three Two API");
     assert!(!result.content_fingerprint.is_empty());
   }
 

@@ -93,48 +93,50 @@ pub(crate) async fn send_async(config: HttpRequestConfig) -> Result<HttpResponse
       )));
     }
 
-    if config.follow_redirects && status.is_redirection() && redirects_followed < config.max_redirects {
-      if let Some(location) = response.headers().get("location") {
-        let location_str = location
-          .to_str()
-          .map_err(|e| ReqeastError::HttpError(format!("Invalid redirect location header: {e}")))?;
+    if config.follow_redirects
+      && status.is_redirection()
+      && redirects_followed < config.max_redirects
+      && let Some(location) = response.headers().get("location")
+    {
+      let location_str = location
+        .to_str()
+        .map_err(|e| ReqeastError::HttpError(format!("Invalid redirect location header: {e}")))?;
 
-        let redirect_url = resolve_redirect_url(&current_url, location_str)?;
+      let redirect_url = resolve_redirect_url(&current_url, location_str)?;
 
-        redirect_chain.push(HttpRedirectEntry {
-          url: current_url.clone(),
-          status_code: status.as_u16(),
-        });
+      redirect_chain.push(HttpRedirectEntry {
+        url: current_url.clone(),
+        status_code: status.as_u16(),
+      });
 
-        redirects_followed += 1;
-        let is_cross_origin = is_cross_origin(&original_url, &redirect_url);
+      redirects_followed += 1;
+      let is_cross_origin = is_cross_origin(&original_url, &redirect_url);
 
-        match status.as_u16() {
-          301..=303 => {
-            if config.follow_original_method {
-              // Keep original method
-            } else {
-              current_method = reqwest::Method::GET;
-              current_body = HttpBody::None;
-            }
+      match status.as_u16() {
+        301..=303 => {
+          if config.follow_original_method {
+            // Keep original method
+          } else {
+            current_method = reqwest::Method::GET;
+            current_body = HttpBody::None;
           }
-          307 | 308 => {
-            // Always preserve method and body
-          }
-          _ => {}
         }
-
-        if is_cross_origin && !config.follow_auth_header {
-          user_headers.remove("authorization");
+        307 | 308 => {
+          // Always preserve method and body
         }
-
-        if config.remove_referer_on_redirect {
-          user_headers.remove("referer");
-        }
-
-        current_url = redirect_url.to_string();
-        continue;
+        _ => {}
       }
+
+      if is_cross_origin && !config.follow_auth_header {
+        user_headers.remove("authorization");
+      }
+
+      if config.remove_referer_on_redirect {
+        user_headers.remove("referer");
+      }
+
+      current_url = redirect_url.to_string();
+      continue;
     }
 
     let total_elapsed_ms = start.elapsed().as_millis() as u64;

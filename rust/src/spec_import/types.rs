@@ -242,7 +242,7 @@ pub enum SpecImportError {
 /// inside that bundle directory. Remote refs remain fatal.
 #[uniffi::export]
 pub fn parse_spec(
-  bytes: Vec<u8>,
+  bytes: &[u8],
   source_hint: SpecSourceHint,
   bundle_entry_path: Option<String>,
   options: SpecParseOptions,
@@ -252,8 +252,8 @@ pub fn parse_spec(
     .map(BundleContext::from_entry_path)
     .transpose()?;
 
-  if source_hint == SpecSourceHint::Graphql || is_graphql_sdl(&bytes) {
-    let normalized = normalize_graphql(&bytes)?;
+  if source_hint == SpecSourceHint::Graphql || is_graphql_sdl(bytes) {
+    let normalized = normalize_graphql(bytes)?;
     return Ok(SpecImportResult {
       project: normalized.project,
       warnings: normalized.warnings,
@@ -261,7 +261,7 @@ pub fn parse_spec(
     });
   }
 
-  let value = parse_ingress(&bytes).map_err(|err| SpecImportError::ParseError(err.to_string()))?;
+  let value = parse_ingress(bytes).map_err(|err| SpecImportError::ParseError(err.to_string()))?;
   let normalized = match detect_spec_format(&value, source_hint) {
     SpecFormat::Postman => normalize_postman(value)?,
     SpecFormat::Insomnia => normalize_insomnia(value)?,
@@ -327,8 +327,8 @@ fn detect_spec_format(value: &Value, source_hint: SpecSourceHint) -> SpecFormat 
 
 /// SHA-256 hex digest of canonical resolved spec bytes.
 #[uniffi::export]
-pub fn canonical_fingerprint(resolved_bytes: Vec<u8>) -> String {
-  hash_bytes(&resolved_bytes)
+pub fn canonical_fingerprint(resolved_bytes: &[u8]) -> String {
+  hash_bytes(resolved_bytes)
 }
 
 #[cfg(test)]
@@ -337,7 +337,7 @@ mod tests {
 
   #[test]
   fn canonical_fingerprint_is_sha256_hex() {
-    let fingerprint = canonical_fingerprint(b"hello".to_vec());
+    let fingerprint = canonical_fingerprint(b"hello");
     assert_eq!(
       fingerprint,
       "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
@@ -347,7 +347,7 @@ mod tests {
   #[test]
   fn parse_spec_rejects_invalid_json() {
     let err = parse_spec(
-      b"{not json".to_vec(),
+      b"{not json".as_ref(),
       SpecSourceHint::Json,
       None,
       SpecParseOptions::default(),
@@ -359,7 +359,7 @@ mod tests {
   #[test]
   fn parse_spec_normalizes_valid_openapi() {
     let result = parse_spec(
-      br#"{"openapi":"3.0.0","info":{"title":"Petstore","version":"1.0.0"},"paths":{}}"#.to_vec(),
+      br#"{"openapi":"3.0.0","info":{"title":"Petstore","version":"1.0.0"},"paths":{}}"#.as_ref(),
       SpecSourceHint::OpenApi,
       None,
       SpecParseOptions::default(),
@@ -394,7 +394,7 @@ mod tests {
     }"#;
 
     let result = parse_spec(
-      export.to_vec(),
+      export.as_ref(),
       SpecSourceHint::Insomnia,
       None,
       SpecParseOptions::default(),
@@ -425,7 +425,7 @@ mod tests {
     }"#;
 
     let result = parse_spec(
-      collection.to_vec(),
+      collection.as_ref(),
       SpecSourceHint::Bruno,
       None,
       SpecParseOptions::default(),
@@ -451,7 +451,7 @@ mod tests {
     "#;
 
     let result =
-      parse_spec(sdl.to_vec(), SpecSourceHint::Graphql, None, SpecParseOptions::default()).expect("graphql parse");
+      parse_spec(sdl.as_ref(), SpecSourceHint::Graphql, None, SpecParseOptions::default()).expect("graphql parse");
     assert_eq!(result.project.operations.len(), 1);
     assert_eq!(result.project.operations[0].primary_key, "query ping");
     assert_eq!(result.project.operations[0].method, "POST");
@@ -485,7 +485,7 @@ mod tests {
     }"#;
 
     let result =
-      parse_spec(capture.to_vec(), SpecSourceHint::Har, None, SpecParseOptions::default()).expect("har parse");
+      parse_spec(capture.as_ref(), SpecSourceHint::Har, None, SpecParseOptions::default()).expect("har parse");
     assert_eq!(result.project.title, "Capture");
     assert_eq!(result.project.operations.len(), 1);
     assert_eq!(result.project.operations[0].primary_key, "GET /ping");
@@ -513,7 +513,7 @@ mod tests {
     }"#;
 
     let result = parse_spec(
-      collection.to_vec(),
+      collection.as_ref(),
       SpecSourceHint::Postman,
       None,
       SpecParseOptions::default(),
@@ -539,7 +539,7 @@ mod tests {
   #[test]
   fn parse_spec_unknown_json_returns_unsupported_format() {
     let err = parse_spec(
-      br#"{"foo":"bar"}"#.to_vec(),
+      br#"{"foo":"bar"}"#.as_ref(),
       SpecSourceHint::Unknown,
       None,
       SpecParseOptions::default(),

@@ -519,17 +519,17 @@ fn normalize_body(
     .unwrap_or_default()
     .to_ascii_lowercase();
 
-  if let Some(params) = post_data.get("params").and_then(Value::as_array) {
-    if !params.is_empty() {
-      if mime_type.contains("multipart/form-data") {
-        return Ok(NormalizedBody::FormData {
-          entries: form_data_entries(params, warnings, op_ref),
-        });
-      }
-      let fields = urlencoded_fields(params);
-      if !fields.is_empty() {
-        return Ok(NormalizedBody::Urlencoded { fields });
-      }
+  if let Some(params) = post_data.get("params").and_then(Value::as_array)
+    && !params.is_empty()
+  {
+    if mime_type.contains("multipart/form-data") {
+      return Ok(NormalizedBody::FormData {
+        entries: form_data_entries(params, warnings, op_ref),
+      });
+    }
+    let fields = urlencoded_fields(params);
+    if !fields.is_empty() {
+      return Ok(NormalizedBody::Urlencoded { fields });
     }
   }
 

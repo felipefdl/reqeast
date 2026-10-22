@@ -52,16 +52,16 @@ pub fn compile_proto_bundle(root_path: String, entry_files: Vec<String>) -> Resu
 
 /// SHA-256 hex fingerprint of canonical `FileDescriptorSet` bytes (sorted files).
 #[uniffi::export]
-pub fn fingerprint_descriptor_bytes(descriptor_bytes: Vec<u8>) -> Result<String, ReqeastError> {
-  let set = FileDescriptorSet::decode(descriptor_bytes.as_slice())
+pub fn fingerprint_descriptor_bytes(descriptor_bytes: &[u8]) -> Result<String, ReqeastError> {
+  let set = FileDescriptorSet::decode(descriptor_bytes)
     .map_err(|err| ReqeastError::InvalidConfig(format!("Invalid descriptor bytes: {err}")))?;
   Ok(fingerprint_descriptor_set(&set))
 }
 
 /// Lists gRPC services and methods from encoded `FileDescriptorSet` bytes.
 #[uniffi::export]
-pub fn list_grpc_services(descriptor_bytes: Vec<u8>) -> Result<Vec<GrpcServiceInfo>, ReqeastError> {
-  let pool = decode_descriptor_pool(&descriptor_bytes)?;
+pub fn list_grpc_services(descriptor_bytes: &[u8]) -> Result<Vec<GrpcServiceInfo>, ReqeastError> {
+  let pool = decode_descriptor_pool(descriptor_bytes)?;
   let mut services: Vec<GrpcServiceInfo> = pool
     .services()
     .map(|service| GrpcServiceInfo {
@@ -304,7 +304,7 @@ mod tests {
       compile_proto_bundle(format!("{root}/tests/fixtures/grpc"), vec!["hello.proto".into()]).expect("compile");
     assert!(!bundle.descriptor_bytes.is_empty());
     assert!(!bundle.content_fingerprint.is_empty());
-    let services = list_grpc_services(bundle.descriptor_bytes).expect("list");
+    let services = list_grpc_services(&bundle.descriptor_bytes).expect("list");
     assert!(!services.is_empty());
     assert_eq!(services[0].name, "helloworld.Greeter");
     assert_eq!(services[0].methods[0].name, "SayHello");

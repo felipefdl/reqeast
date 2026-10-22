@@ -160,7 +160,7 @@ fn parse_fixture_file(path: &Path) -> reqeast_core::spec_import::types::SpecImpo
     Some("json") => SpecSourceHint::Json,
     _ => SpecSourceHint::Yaml,
   };
-  parse_spec(bytes, hint, None, SpecParseOptions::default())
+  parse_spec(&bytes, hint, None, SpecParseOptions::default())
     .unwrap_or_else(|err| panic!("parse {}: {err:?}", path.display()))
 }
 

@@ -607,18 +607,17 @@ fn normalize_body(
 }
 
 fn raw_content_type(body_obj: &serde_json::Map<String, Value>, headers: Option<&Value>) -> String {
-  if let Some(options) = body_obj.get("options").and_then(Value::as_object) {
-    if let Some(raw) = options.get("raw").and_then(Value::as_object) {
-      if let Some(language) = raw.get("language").and_then(Value::as_str) {
-        return match language {
-          "json" => "application/json".into(),
-          "xml" => "application/xml".into(),
-          "html" => "text/html".into(),
-          "javascript" => "application/javascript".into(),
-          other => format!("text/{other}"),
-        };
-      }
-    }
+  if let Some(options) = body_obj.get("options").and_then(Value::as_object)
+    && let Some(raw) = options.get("raw").and_then(Value::as_object)
+    && let Some(language) = raw.get("language").and_then(Value::as_str)
+  {
+    return match language {
+      "json" => "application/json".into(),
+      "xml" => "application/xml".into(),
+      "html" => "text/html".into(),
+      "javascript" => "application/javascript".into(),
+      other => format!("text/{other}"),
+    };
   }
 
   header_content_type(headers).unwrap_or_else(|| "text/plain".into())

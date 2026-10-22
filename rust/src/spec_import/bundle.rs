@@ -21,10 +21,10 @@ pub struct BundleContext {
 pub fn rewrite_refs_in_value(value: &mut Value, base: &Url) {
   match value {
     Value::Object(map) => {
-      if let Some(Value::String(reference)) = map.get_mut("$ref") {
-        if let Ok(joined) = base.join(reference) {
-          *reference = joined.to_string();
-        }
+      if let Some(Value::String(reference)) = map.get_mut("$ref")
+        && let Ok(joined) = base.join(reference)
+      {
+        *reference = joined.to_string();
       }
       for child in map.values_mut() {
         rewrite_refs_in_value(child, base);

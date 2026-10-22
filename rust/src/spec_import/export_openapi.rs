@@ -29,10 +29,10 @@ fn build_openapi_spec(input: &ExportProjectInput, options: &ExportOpenApiOptions
 
   let mut info = Map::new();
   info.insert("title".into(), Value::String(input.title.clone()));
-  if let Some(description) = &input.description {
-    if !description.is_empty() {
-      info.insert("description".into(), Value::String(description.clone()));
-    }
+  if let Some(description) = &input.description
+    && !description.is_empty()
+  {
+    info.insert("description".into(), Value::String(description.clone()));
   }
   info.insert(
     "version".into(),
@@ -93,12 +93,11 @@ fn collect_tag_names(input: &ExportProjectInput, folder_name_by_id: &HashMap<Str
   }
 
   for operation in &input.operations {
-    if let Some(folder_id) = &operation.folder_id {
-      if let Some(folder_name) = folder_name_by_id.get(folder_id) {
-        if seen.insert(folder_name.clone()) {
-          tags.push(folder_name.clone());
-        }
-      }
+    if let Some(folder_id) = &operation.folder_id
+      && let Some(folder_name) = folder_name_by_id.get(folder_id)
+      && seen.insert(folder_name.clone())
+    {
+      tags.push(folder_name.clone());
     }
   }
 
@@ -170,22 +169,22 @@ fn build_paths_and_security(
     if operation.deprecated {
       op_object.insert("deprecated".into(), Value::Bool(true));
     }
-    if let Some(description) = &operation.description {
-      if !description.is_empty() {
-        op_object.insert("description".into(), Value::String(description.clone()));
-      }
+    if let Some(description) = &operation.description
+      && !description.is_empty()
+    {
+      op_object.insert("description".into(), Value::String(description.clone()));
     }
 
-    if let Some(primary_key) = &operation.spec_primary_key {
-      if !primary_key.is_empty() {
-        op_object.insert("operationId".into(), Value::String(primary_key.clone()));
-      }
+    if let Some(primary_key) = &operation.spec_primary_key
+      && !primary_key.is_empty()
+    {
+      op_object.insert("operationId".into(), Value::String(primary_key.clone()));
     }
 
-    if let Some(folder_id) = &operation.folder_id {
-      if let Some(folder_name) = folder_name_by_id.get(folder_id) {
-        op_object.insert("tags".into(), Value::Array(vec![Value::String(folder_name.clone())]));
-      }
+    if let Some(folder_id) = &operation.folder_id
+      && let Some(folder_name) = folder_name_by_id.get(folder_id)
+    {
+      op_object.insert("tags".into(), Value::Array(vec![Value::String(folder_name.clone())]));
     }
 
     let mut parameters = Vec::new();
@@ -668,7 +667,7 @@ mod tests {
       let exported = export_openapi(export_input, ExportFormat::Yaml, ExportOpenApiOptions::default())
         .expect("export should succeed");
 
-      let roundtrip = parse_spec(exported, SpecSourceHint::Yaml, None, SpecParseOptions::default())
+      let roundtrip = parse_spec(&exported, SpecSourceHint::Yaml, None, SpecParseOptions::default())
         .expect("exported spec should parse");
 
       assert_eq!(

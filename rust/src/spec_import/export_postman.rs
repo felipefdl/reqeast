@@ -259,10 +259,10 @@ fn build_collection(input: &ExportProjectInput, options: &ExportPostmanOptions) 
   let mut info = Map::new();
   info.insert("name".into(), Value::String(input.title.clone()));
   info.insert("schema".into(), Value::String(POSTMAN_SCHEMA.into()));
-  if let Some(description) = &input.description {
-    if !description.is_empty() {
-      info.insert("description".into(), Value::String(description.clone()));
-    }
+  if let Some(description) = &input.description
+    && !description.is_empty()
+  {
+    info.insert("description".into(), Value::String(description.clone()));
   }
 
   let mut collection = Map::new();
@@ -272,10 +272,10 @@ fn build_collection(input: &ExportProjectInput, options: &ExportPostmanOptions) 
     Value::Array(build_items(&input.folders, &operations, collection_auth.is_some())?),
   );
 
-  if options.include_environments {
-    if let Some(variables) = collection_variables(&input.environments) {
-      collection.insert("variable".into(), variables);
-    }
+  if options.include_environments
+    && let Some(variables) = collection_variables(&input.environments)
+  {
+    collection.insert("variable".into(), variables);
   }
 
   if let Some(auth) = collection_auth {
@@ -408,16 +408,14 @@ fn build_request_item(operation: &ExportOperation, has_collection_auth: bool) ->
     request.insert("body".into(), body);
   }
 
-  if !has_collection_auth {
-    if let Some(auth) = build_request_auth(&operation.http, true) {
-      request.insert("auth".into(), auth);
-    }
+  if !has_collection_auth && let Some(auth) = build_request_auth(&operation.http, true) {
+    request.insert("auth".into(), auth);
   }
 
-  if let Some(description) = &operation.description {
-    if !description.is_empty() {
-      request.insert("description".into(), Value::String(description.clone()));
-    }
+  if let Some(description) = &operation.description
+    && !description.is_empty()
+  {
+    request.insert("description".into(), Value::String(description.clone()));
   }
 
   let mut item = Map::new();
@@ -871,7 +869,7 @@ mod tests {
     let export_input = export_input_from_normalized(&imported.project);
     let exported = export_postman(export_input, ExportPostmanOptions::default()).expect("export");
     let roundtrip =
-      parse_spec(exported, SpecSourceHint::Postman, None, SpecParseOptions::default()).expect("re-import");
+      parse_spec(&exported, SpecSourceHint::Postman, None, SpecParseOptions::default()).expect("re-import");
 
     assert_eq!(
       project_from_result(&imported),
@@ -889,7 +887,7 @@ mod tests {
     assert!(value.get("auth").is_some());
 
     let roundtrip =
-      parse_spec(exported, SpecSourceHint::Postman, None, SpecParseOptions::default()).expect("re-import");
+      parse_spec(&exported, SpecSourceHint::Postman, None, SpecParseOptions::default()).expect("re-import");
 
     assert_eq!(
       project_from_result(&imported),

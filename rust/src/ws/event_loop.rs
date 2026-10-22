@@ -26,12 +26,11 @@ pub(crate) async fn run_event_loop(
 
   let headers = request.headers_mut();
   for kv in &config.headers {
-    if kv.enabled {
-      if let Ok(val) = HeaderValue::from_str(&kv.value) {
-        if let Ok(name) = kv.key.parse::<HeaderName>() {
-          headers.insert(name, val);
-        }
-      }
+    if kv.enabled
+      && let Ok(val) = HeaderValue::from_str(&kv.value)
+      && let Ok(name) = kv.key.parse::<HeaderName>()
+    {
+      headers.insert(name, val);
     }
   }
 

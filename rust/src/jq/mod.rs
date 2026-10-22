@@ -110,10 +110,10 @@ pub fn jq_filter(json_input: String, filter_expression: String) -> Result<String
     }
   }
 
-  if successes.is_empty() {
-    if let Some(err) = first_error {
-      return Err(ReqeastError::InvalidConfig(err));
-    }
+  if successes.is_empty()
+    && let Some(err) = first_error
+  {
+    return Err(ReqeastError::InvalidConfig(err));
   }
 
   if truncated {

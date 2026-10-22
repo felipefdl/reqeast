@@ -323,7 +323,7 @@ mod tests {
   #[test]
   fn merge_reflection_file_descriptors_builds_valid_pool() {
     let merged = merge_file_descriptor_bytes(&hello_file_descriptor_bytes()).expect("merge");
-    let services = list_grpc_services(merged).expect("list services");
+    let services = list_grpc_services(&merged).expect("list services");
     assert_eq!(services[0].name, "helloworld.Greeter");
     assert_eq!(services[0].methods[0].name, "SayHello");
   }

@@ -39,6 +39,52 @@ fileprivate extension ForeignBytes {
     init(bufferPointer: UnsafeBufferPointer<UInt8>) {
         self.init(len: Int32(bufferPointer.count), data: bufferPointer.baseAddress)
     }
+
+    init(rawBufferPointer: UnsafeRawBufferPointer) {
+        self.init(
+            len: Int32(rawBufferPointer.count),
+            data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
+}
+
+// Converter for `&[u8]` / `[ByRef] bytes` arguments.
+//
+// Conforms to `FfiConverter` so the compiler enforces the full converter
+// method set. Only the scope-bound `lower(_:_body:)` overload is sound —
+// zero-copy byte buffers only flow foreign -> Rust, and only in argument
+// position. The four protocol-witness methods (`lift`, `lower`, `read`,
+// `write`) `fatalError` at runtime if anyone reaches them.
+//
+// The scope-bound `lower` takes a closure because the `ForeignBytes`
+// pointer is only guaranteed valid for the duration of
+// `Data.withUnsafeBytes`. Callers must run the full FFI call inside
+// the closure body.
+fileprivate enum FfiConverterByRefBytes: FfiConverter {
+    typealias SwiftType = Data
+    typealias FfiType = ForeignBytes
+
+    static func lower<R>(_ value: Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeBytes { rawBuf in
+            try body(ForeignBytes(rawBufferPointer: rawBuf))
+        }
+    }
+
+    static func lower(_ value: Data) -> ForeignBytes {
+        fatalError("ByRef bytes cannot use the plain lower: returning ForeignBytes escapes the Data.withUnsafeBytes scope. Use the scope-bound lower(_:_body:) overload instead.")
+    }
+
+    static func lift(_ value: ForeignBytes) throws -> Data {
+        fatalError("ByRef bytes cannot be lifted: zero-copy &[u8] only flows foreign->Rust")
+    }
+
+    static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        fatalError("ByRef bytes cannot be read from a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+
+    static func write(_ value: Data, into buf: inout [UInt8]) {
+        fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
 }
 
 // For every type used in the interface, we provide helper methods for conveniently
@@ -646,7 +692,8 @@ open class GrpcClient: GrpcClientProtocol, @unchecked Sendable {
 public convenience init()throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeReqeastError_lift) {
-    uniffi_reqeast_core_fn_constructor_grpcclient_new($0
+        uniffiCallStatus in
+    uniffi_reqeast_core_fn_constructor_grpcclient_new(uniffiCallStatus
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -665,36 +712,40 @@ public convenience init()throws  {
 
     
 open func cancel()throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_grpcclient_cancel(
-            self.uniffiCloneHandle(),$0
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
 }
     
 open func halfClose()throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_grpcclient_half_close(
-            self.uniffiCloneHandle(),$0
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
 }
     
 open func sendMessage(body: String, bodyIsHex: Bool)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_grpcclient_send_message(
             self.uniffiCloneHandle(),
         FfiConverterString.lower(body),
-        FfiConverterBool.lower(bodyIsHex),$0
+        FfiConverterBool.lower(bodyIsHex),uniffiCallStatus
     )
 }
 }
     
 open func startStream(config: GrpcConfig, descriptorBytes: Data, requestBody: String, bodyIsHex: Bool, handler: GrpcEventHandler)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_grpcclient_start_stream(
             self.uniffiCloneHandle(),
         FfiConverterTypeGrpcConfig_lower(config),
         FfiConverterData.lower(descriptorBytes),
         FfiConverterString.lower(requestBody),
         FfiConverterBool.lower(bodyIsHex),
-        FfiConverterCallbackInterfaceGrpcEventHandler_lower(handler),$0
+        FfiConverterCallbackInterfaceGrpcEventHandler_lower(handler),uniffiCallStatus
     )
 }
 }
@@ -796,7 +847,8 @@ open class HttpClient: HttpClientProtocol, @unchecked Sendable {
 public convenience init()throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeReqeastError_lift) {
-    uniffi_reqeast_core_fn_constructor_httpclient_new($0
+        uniffiCallStatus in
+    uniffi_reqeast_core_fn_constructor_httpclient_new(uniffiCallStatus
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -816,9 +868,10 @@ public convenience init()throws  {
     
 open func send(config: HttpRequestConfig)throws  -> HttpResponse  {
     return try  FfiConverterTypeHttpResponse_lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_httpclient_send(
             self.uniffiCloneHandle(),
-        FfiConverterTypeHttpRequestConfig_lower(config),$0
+        FfiConverterTypeHttpRequestConfig_lower(config),uniffiCallStatus
     )
 })
 }
@@ -922,7 +975,8 @@ open class SseClient: SseClientProtocol, @unchecked Sendable {
 public convenience init()throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeReqeastError_lift) {
-    uniffi_reqeast_core_fn_constructor_sseclient_new($0
+        uniffiCallStatus in
+    uniffi_reqeast_core_fn_constructor_sseclient_new(uniffiCallStatus
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -941,17 +995,19 @@ public convenience init()throws  {
 
     
 open func connect(config: SseConfig, handler: SseEventHandler)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_sseclient_connect(
             self.uniffiCloneHandle(),
         FfiConverterTypeSseConfig_lower(config),
-        FfiConverterCallbackInterfaceSseEventHandler_lower(handler),$0
+        FfiConverterCallbackInterfaceSseEventHandler_lower(handler),uniffiCallStatus
     )
 }
 }
     
 open func disconnect()throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_sseclient_disconnect(
-            self.uniffiCloneHandle(),$0
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
 }
@@ -1057,7 +1113,8 @@ open class TcpClient: TcpClientProtocol, @unchecked Sendable {
 public convenience init()throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeReqeastError_lift) {
-    uniffi_reqeast_core_fn_constructor_tcpclient_new($0
+        uniffiCallStatus in
+    uniffi_reqeast_core_fn_constructor_tcpclient_new(uniffiCallStatus
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -1076,25 +1133,28 @@ public convenience init()throws  {
 
     
 open func connect(config: TcpConfig, handler: TcpEventHandler)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_tcpclient_connect(
             self.uniffiCloneHandle(),
         FfiConverterTypeTcpConfig_lower(config),
-        FfiConverterCallbackInterfaceTcpEventHandler_lower(handler),$0
+        FfiConverterCallbackInterfaceTcpEventHandler_lower(handler),uniffiCallStatus
     )
 }
 }
     
 open func disconnect()throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_tcpclient_disconnect(
-            self.uniffiCloneHandle(),$0
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
 }
     
 open func send(data: Data)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_tcpclient_send(
             self.uniffiCloneHandle(),
-        FfiConverterData.lower(data),$0
+        FfiConverterData.lower(data),uniffiCallStatus
     )
 }
 }
@@ -1200,7 +1260,8 @@ open class UdpClient: UdpClientProtocol, @unchecked Sendable {
 public convenience init()throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeReqeastError_lift) {
-    uniffi_reqeast_core_fn_constructor_udpclient_new($0
+        uniffiCallStatus in
+    uniffi_reqeast_core_fn_constructor_udpclient_new(uniffiCallStatus
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -1219,25 +1280,28 @@ public convenience init()throws  {
 
     
 open func send(data: Data)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_udpclient_send(
             self.uniffiCloneHandle(),
-        FfiConverterData.lower(data),$0
+        FfiConverterData.lower(data),uniffiCallStatus
     )
 }
 }
     
 open func start(config: UdpConfig, handler: UdpEventHandler)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_udpclient_start(
             self.uniffiCloneHandle(),
         FfiConverterTypeUdpConfig_lower(config),
-        FfiConverterCallbackInterfaceUdpEventHandler_lower(handler),$0
+        FfiConverterCallbackInterfaceUdpEventHandler_lower(handler),uniffiCallStatus
     )
 }
 }
     
 open func stop()throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_udpclient_stop(
-            self.uniffiCloneHandle(),$0
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
 }
@@ -1347,7 +1411,8 @@ open class WsClient: WsClientProtocol, @unchecked Sendable {
 public convenience init()throws  {
     let handle =
         try rustCallWithError(FfiConverterTypeReqeastError_lift) {
-    uniffi_reqeast_core_fn_constructor_wsclient_new($0
+        uniffiCallStatus in
+    uniffi_reqeast_core_fn_constructor_wsclient_new(uniffiCallStatus
     )
 }
     self.init(unsafeFromHandle: handle)
@@ -1366,41 +1431,46 @@ public convenience init()throws  {
 
     
 open func connect(config: WsConfig, handler: WsEventHandler)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_wsclient_connect(
             self.uniffiCloneHandle(),
         FfiConverterTypeWsConfig_lower(config),
-        FfiConverterCallbackInterfaceWsEventHandler_lower(handler),$0
+        FfiConverterCallbackInterfaceWsEventHandler_lower(handler),uniffiCallStatus
     )
 }
 }
     
 open func disconnect()throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_wsclient_disconnect(
-            self.uniffiCloneHandle(),$0
+            self.uniffiCloneHandle(),uniffiCallStatus
     )
 }
 }
     
 open func ping(data: Data)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_wsclient_ping(
             self.uniffiCloneHandle(),
-        FfiConverterData.lower(data),$0
+        FfiConverterData.lower(data),uniffiCallStatus
     )
 }
 }
     
 open func sendBinary(data: Data)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_wsclient_send_binary(
             self.uniffiCloneHandle(),
-        FfiConverterData.lower(data),$0
+        FfiConverterData.lower(data),uniffiCallStatus
     )
 }
 }
     
 open func sendText(text: String)throws   {try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_method_wsclient_send_text(
             self.uniffiCloneHandle(),
-        FfiConverterString.lower(text),$0
+        FfiConverterString.lower(text),uniffiCallStatus
     )
 }
 }
@@ -4777,8 +4847,7 @@ public func FfiConverterTypeWsConfig_lower(_ value: WsConfig) -> RustBuffer {
     return FfiConverterTypeWsConfig.lower(value)
 }
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum BindingProtocol: Equatable, Hashable {
     
@@ -4851,8 +4920,7 @@ public func FfiConverterTypeBindingProtocol_lower(_ value: BindingProtocol) -> R
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum ExportAuthType: Equatable, Hashable {
     
@@ -4939,8 +5007,7 @@ public func FfiConverterTypeExportAuthType_lower(_ value: ExportAuthType) -> Rus
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum ExportBodyType: Equatable, Hashable {
     
@@ -5034,8 +5101,7 @@ public func FfiConverterTypeExportBodyType_lower(_ value: ExportBodyType) -> Rus
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum ExportFormat: Equatable, Hashable {
     
@@ -5101,8 +5167,7 @@ public func FfiConverterTypeExportFormat_lower(_ value: ExportFormat) -> RustBuf
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum GrpcEvent: Equatable, Hashable {
     
@@ -5212,8 +5277,7 @@ public func FfiConverterTypeGrpcEvent_lower(_ value: GrpcEvent) -> RustBuffer {
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum GrpcRpcKind: Equatable, Hashable {
     
@@ -5293,8 +5357,7 @@ public func FfiConverterTypeGrpcRpcKind_lower(_ value: GrpcRpcKind) -> RustBuffe
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum HttpBody: Equatable, Hashable {
     
@@ -5405,8 +5468,7 @@ public func FfiConverterTypeHttpBody_lower(_ value: HttpBody) -> RustBuffer {
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum HttpMethod: Equatable, Hashable {
     
@@ -5507,8 +5569,7 @@ public func FfiConverterTypeHttpMethod_lower(_ value: HttpMethod) -> RustBuffer 
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum HttpVersion: Equatable, Hashable {
     
@@ -5581,8 +5642,7 @@ public func FfiConverterTypeHttpVersion_lower(_ value: HttpVersion) -> RustBuffe
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum NormalizedBody: Equatable, Hashable {
     
@@ -5692,8 +5752,7 @@ public func FfiConverterTypeNormalizedBody_lower(_ value: NormalizedBody) -> Rus
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum OperationProtocol: Equatable, Hashable {
     
@@ -5759,8 +5818,7 @@ public func FfiConverterTypeOperationProtocol_lower(_ value: OperationProtocol) 
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum ParameterLocation: Equatable, Hashable {
     
@@ -5841,7 +5899,8 @@ public func FfiConverterTypeParameterLocation_lower(_ value: ParameterLocation) 
 
 
 
-public enum ReqeastError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+public 
+enum ReqeastError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
@@ -5991,7 +6050,8 @@ public func FfiConverterTypeReqeastError_lower(_ value: ReqeastError) -> RustBuf
 }
 
 
-public enum SpecExportError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+public 
+enum SpecExportError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
@@ -6065,7 +6125,8 @@ public func FfiConverterTypeSpecExportError_lower(_ value: SpecExportError) -> R
 }
 
 
-public enum SpecImportError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+public 
+enum SpecImportError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
 
     
     
@@ -6158,8 +6219,7 @@ public func FfiConverterTypeSpecImportError_lower(_ value: SpecImportError) -> R
     return FfiConverterTypeSpecImportError.lower(value)
 }
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum SpecSourceHint: Equatable, Hashable {
     
@@ -6281,8 +6341,7 @@ public func FfiConverterTypeSpecSourceHint_lower(_ value: SpecSourceHint) -> Rus
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 /**
  * Sync-relevant field kinds aligned with Swift `hasLocalModifications` deltas.
  */
@@ -6379,8 +6438,7 @@ public func FfiConverterTypeSpecSyncField_lower(_ value: SpecSyncField) -> RustB
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum SseEvent: Equatable, Hashable {
     
@@ -6481,8 +6539,7 @@ public func FfiConverterTypeSseEvent_lower(_ value: SseEvent) -> RustBuffer {
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum TcpEvent: Equatable, Hashable {
     
@@ -6571,8 +6628,7 @@ public func FfiConverterTypeTcpEvent_lower(_ value: TcpEvent) -> RustBuffer {
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum UdpEvent: Equatable, Hashable {
     
@@ -6645,8 +6701,7 @@ public func FfiConverterTypeUdpEvent_lower(_ value: UdpEvent) -> RustBuffer {
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum ValueSource: Equatable, Hashable {
     
@@ -6733,8 +6788,7 @@ public func FfiConverterTypeValueSource_lower(_ value: ValueSource) -> RustBuffe
 }
 
 
-// Note that we don't yet support `indirect` for enums.
-// See https://github.com/mozilla/uniffi-rs/issues/396 for further discussion.
+
 
 public enum WsEvent: Equatable, Hashable {
     
@@ -8340,7 +8394,8 @@ fileprivate struct FfiConverterSequenceTypeSpecWarning: FfiConverterRustBuffer {
     }
 }
 public func initLogging()  {try! rustCall() {
-    uniffi_reqeast_core_fn_func_init_logging($0
+        uniffiCallStatus in
+    uniffi_reqeast_core_fn_func_init_logging(uniffiCallStatus
     )
 }
 }
@@ -8349,8 +8404,9 @@ public func initLogging()  {try! rustCall() {
  */
 public func hexToWire(hex: String)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_hex_to_wire(
-        FfiConverterString.lower(hex),$0
+        FfiConverterString.lower(hex),uniffiCallStatus
     )
 })
 }
@@ -8359,8 +8415,9 @@ public func hexToWire(hex: String)throws  -> Data  {
  */
 public func fetchReflectionDescriptors(config: GrpcReflectionConfig)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_fetch_reflection_descriptors(
-        FfiConverterTypeGrpcReflectionConfig_lower(config),$0
+        FfiConverterTypeGrpcReflectionConfig_lower(config),uniffiCallStatus
     )
 })
 }
@@ -8369,9 +8426,10 @@ public func fetchReflectionDescriptors(config: GrpcReflectionConfig)throws  -> D
  */
 public func compileProtoBundle(rootPath: String, entryFiles: [String])throws  -> CompiledProtoBundle  {
     return try  FfiConverterTypeCompiledProtoBundle_lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_compile_proto_bundle(
         FfiConverterString.lower(rootPath),
-        FfiConverterSequenceString.lower(entryFiles),$0
+        FfiConverterSequenceString.lower(entryFiles),uniffiCallStatus
     )
 })
 }
@@ -8380,9 +8438,12 @@ public func compileProtoBundle(rootPath: String, entryFiles: [String])throws  ->
  */
 public func fingerprintDescriptorBytes(descriptorBytes: Data)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
+        FfiConverterByRefBytes.lower(descriptorBytes) { descriptorBytesFb in
     uniffi_reqeast_core_fn_func_fingerprint_descriptor_bytes(
-        FfiConverterData.lower(descriptorBytes),$0
+        descriptorBytesFb,uniffiCallStatus
     )
+        }
 })
 }
 /**
@@ -8390,9 +8451,12 @@ public func fingerprintDescriptorBytes(descriptorBytes: Data)throws  -> String  
  */
 public func listGrpcServices(descriptorBytes: Data)throws  -> [GrpcServiceInfo]  {
     return try  FfiConverterSequenceTypeGrpcServiceInfo.lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
+        FfiConverterByRefBytes.lower(descriptorBytes) { descriptorBytesFb in
     uniffi_reqeast_core_fn_func_list_grpc_services(
-        FfiConverterData.lower(descriptorBytes),$0
+        descriptorBytesFb,uniffiCallStatus
     )
+        }
 })
 }
 /**
@@ -8400,19 +8464,21 @@ public func listGrpcServices(descriptorBytes: Data)throws  -> [GrpcServiceInfo] 
  */
 public func invokeUnary(config: GrpcConfig, descriptorBytes: Data, requestBody: String, bodyIsHex: Bool)throws  -> GrpcUnaryResponse  {
     return try  FfiConverterTypeGrpcUnaryResponse_lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_invoke_unary(
         FfiConverterTypeGrpcConfig_lower(config),
         FfiConverterData.lower(descriptorBytes),
         FfiConverterString.lower(requestBody),
-        FfiConverterBool.lower(bodyIsHex),$0
+        FfiConverterBool.lower(bodyIsHex),uniffiCallStatus
     )
 })
 }
 public func jqFilter(jsonInput: String, filterExpression: String)throws  -> String  {
     return try  FfiConverterString.lift(try rustCallWithError(FfiConverterTypeReqeastError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_jq_filter(
         FfiConverterString.lower(jsonInput),
-        FfiConverterString.lower(filterExpression),$0
+        FfiConverterString.lower(filterExpression),uniffiCallStatus
     )
 })
 }
@@ -8421,11 +8487,12 @@ public func jqFilter(jsonInput: String, filterExpression: String)throws  -> Stri
  */
 public func diffSpec(old: NormalizedProject, new: NormalizedProject, bindings: [SpecOperationBinding], options: DiffOptions)throws  -> SpecSyncDiff  {
     return try  FfiConverterTypeSpecSyncDiff_lift(try rustCallWithError(FfiConverterTypeSpecImportError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_diff_spec(
         FfiConverterTypeNormalizedProject_lower(old),
         FfiConverterTypeNormalizedProject_lower(new),
         FfiConverterSequenceTypeSpecOperationBinding.lower(bindings),
-        FfiConverterTypeDiffOptions_lower(options),$0
+        FfiConverterTypeDiffOptions_lower(options),uniffiCallStatus
     )
 })
 }
@@ -8434,10 +8501,11 @@ public func diffSpec(old: NormalizedProject, new: NormalizedProject, bindings: [
  */
 public func exportOpenapi(input: ExportProjectInput, format: ExportFormat, options: ExportOpenApiOptions)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeSpecExportError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_export_openapi(
         FfiConverterTypeExportProjectInput_lower(input),
         FfiConverterTypeExportFormat_lower(format),
-        FfiConverterTypeExportOpenApiOptions_lower(options),$0
+        FfiConverterTypeExportOpenApiOptions_lower(options),uniffiCallStatus
     )
 })
 }
@@ -8446,9 +8514,10 @@ public func exportOpenapi(input: ExportProjectInput, format: ExportFormat, optio
  */
 public func exportPostman(input: ExportProjectInput, options: ExportPostmanOptions)throws  -> Data  {
     return try  FfiConverterData.lift(try rustCallWithError(FfiConverterTypeSpecExportError_lift) {
+        uniffiCallStatus in
     uniffi_reqeast_core_fn_func_export_postman(
         FfiConverterTypeExportProjectInput_lower(input),
-        FfiConverterTypeExportPostmanOptions_lower(options),$0
+        FfiConverterTypeExportPostmanOptions_lower(options),uniffiCallStatus
     )
 })
 }
@@ -8457,9 +8526,12 @@ public func exportPostman(input: ExportProjectInput, options: ExportPostmanOptio
  */
 public func canonicalFingerprint(resolvedBytes: Data) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+        FfiConverterByRefBytes.lower(resolvedBytes) { resolvedBytesFb in
     uniffi_reqeast_core_fn_func_canonical_fingerprint(
-        FfiConverterData.lower(resolvedBytes),$0
+        resolvedBytesFb,uniffiCallStatus
     )
+        }
 })
 }
 /**
@@ -8470,12 +8542,15 @@ public func canonicalFingerprint(resolvedBytes: Data) -> String  {
  */
 public func parseSpec(bytes: Data, sourceHint: SpecSourceHint, bundleEntryPath: String?, options: SpecParseOptions)throws  -> SpecImportResult  {
     return try  FfiConverterTypeSpecImportResult_lift(try rustCallWithError(FfiConverterTypeSpecImportError_lift) {
+        uniffiCallStatus in
+        FfiConverterByRefBytes.lower(bytes) { bytesFb in
     uniffi_reqeast_core_fn_func_parse_spec(
-        FfiConverterData.lower(bytes),
+        bytesFb,
         FfiConverterTypeSpecSourceHint_lower(sourceHint),
         FfiConverterOptionString.lower(bundleEntryPath),
-        FfiConverterTypeSpecParseOptions_lower(options),$0
+        FfiConverterTypeSpecParseOptions_lower(options),uniffiCallStatus
     )
+        }
 })
 }
 
@@ -8494,130 +8569,130 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_init_logging() != 33558) {
+    if (uniffi_reqeast_core_checksum_func_init_logging() != 33360) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_hex_to_wire() != 44739) {
+    if (uniffi_reqeast_core_checksum_func_hex_to_wire() != 44272) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_fetch_reflection_descriptors() != 31267) {
+    if (uniffi_reqeast_core_checksum_func_fetch_reflection_descriptors() != 59711) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_compile_proto_bundle() != 24569) {
+    if (uniffi_reqeast_core_checksum_func_compile_proto_bundle() != 49454) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_fingerprint_descriptor_bytes() != 24098) {
+    if (uniffi_reqeast_core_checksum_func_fingerprint_descriptor_bytes() != 3015) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_list_grpc_services() != 61894) {
+    if (uniffi_reqeast_core_checksum_func_list_grpc_services() != 52718) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_invoke_unary() != 43177) {
+    if (uniffi_reqeast_core_checksum_func_invoke_unary() != 25240) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_jq_filter() != 34482) {
+    if (uniffi_reqeast_core_checksum_func_jq_filter() != 45902) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_diff_spec() != 45097) {
+    if (uniffi_reqeast_core_checksum_func_diff_spec() != 716) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_export_openapi() != 43358) {
+    if (uniffi_reqeast_core_checksum_func_export_openapi() != 38067) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_export_postman() != 35688) {
+    if (uniffi_reqeast_core_checksum_func_export_postman() != 58220) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_canonical_fingerprint() != 26004) {
+    if (uniffi_reqeast_core_checksum_func_canonical_fingerprint() != 4753) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_parse_spec() != 49345) {
+    if (uniffi_reqeast_core_checksum_func_parse_spec() != 31138) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_cancel() != 15647) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_cancel() != 24018) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_half_close() != 33530) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_half_close() != 28222) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_send_message() != 3398) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_send_message() != 54445) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_start_stream() != 18847) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_start_stream() != 64677) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_httpclient_send() != 1667) {
+    if (uniffi_reqeast_core_checksum_method_httpclient_send() != 50081) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_sseclient_connect() != 14793) {
+    if (uniffi_reqeast_core_checksum_method_sseclient_connect() != 33582) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_sseclient_disconnect() != 30974) {
+    if (uniffi_reqeast_core_checksum_method_sseclient_disconnect() != 34980) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpclient_connect() != 57621) {
+    if (uniffi_reqeast_core_checksum_method_tcpclient_connect() != 21536) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpclient_disconnect() != 28319) {
+    if (uniffi_reqeast_core_checksum_method_tcpclient_disconnect() != 46224) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpclient_send() != 41042) {
+    if (uniffi_reqeast_core_checksum_method_tcpclient_send() != 34625) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpclient_send() != 18748) {
+    if (uniffi_reqeast_core_checksum_method_udpclient_send() != 3165) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpclient_start() != 51453) {
+    if (uniffi_reqeast_core_checksum_method_udpclient_start() != 50794) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpclient_stop() != 43617) {
+    if (uniffi_reqeast_core_checksum_method_udpclient_stop() != 7455) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_connect() != 789) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_connect() != 49981) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_disconnect() != 39145) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_disconnect() != 42429) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_ping() != 35416) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_ping() != 55037) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_send_binary() != 45345) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_send_binary() != 51401) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_send_text() != 46373) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_send_text() != 60500) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_grpcclient_new() != 63820) {
+    if (uniffi_reqeast_core_checksum_constructor_grpcclient_new() != 16833) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_httpclient_new() != 43507) {
+    if (uniffi_reqeast_core_checksum_constructor_httpclient_new() != 1328) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_sseclient_new() != 15696) {
+    if (uniffi_reqeast_core_checksum_constructor_sseclient_new() != 21366) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_tcpclient_new() != 54897) {
+    if (uniffi_reqeast_core_checksum_constructor_tcpclient_new() != 43736) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_udpclient_new() != 2584) {
+    if (uniffi_reqeast_core_checksum_constructor_udpclient_new() != 57179) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_wsclient_new() != 41862) {
+    if (uniffi_reqeast_core_checksum_constructor_wsclient_new() != 39948) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpceventhandler_on_event() != 25215) {
+    if (uniffi_reqeast_core_checksum_method_grpceventhandler_on_event() != 15314) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_sseeventhandler_on_event() != 19715) {
+    if (uniffi_reqeast_core_checksum_method_sseeventhandler_on_event() != 11780) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpeventhandler_on_event() != 43324) {
+    if (uniffi_reqeast_core_checksum_method_tcpeventhandler_on_event() != 40399) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpeventhandler_on_event() != 23825) {
+    if (uniffi_reqeast_core_checksum_method_udpeventhandler_on_event() != 27297) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wseventhandler_on_event() != 830) {
+    if (uniffi_reqeast_core_checksum_method_wseventhandler_on_event() != 62124) {
         return InitializationResult.apiChecksumMismatch
     }
 
