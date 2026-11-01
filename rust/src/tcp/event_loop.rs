@@ -8,7 +8,7 @@ use super::tls;
 
 pub(crate) async fn run_event_loop(
   config: TcpConfig,
-  cmd_rx: mpsc::Receiver<TcpCommand>,
+  cmd_rx: mpsc::UnboundedReceiver<TcpCommand>,
   handler: Arc<dyn TcpEventHandler>,
 ) {
   let addr = format!("{}:{}", config.host, config.port);
@@ -61,7 +61,7 @@ pub(crate) async fn run_event_loop(
 async fn run_select_loop<R, W>(
   mut reader: R,
   mut writer: W,
-  mut cmd_rx: mpsc::Receiver<TcpCommand>,
+  mut cmd_rx: mpsc::UnboundedReceiver<TcpCommand>,
   handler: Arc<dyn TcpEventHandler>,
 ) where
   R: AsyncReadExt + Unpin,

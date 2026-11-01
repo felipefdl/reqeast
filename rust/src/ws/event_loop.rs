@@ -11,7 +11,7 @@ use crate::tcp::tls;
 
 pub(crate) async fn run_event_loop(
   config: WsConfig,
-  mut cmd_rx: mpsc::Receiver<WsCommand>,
+  mut cmd_rx: mpsc::UnboundedReceiver<WsCommand>,
   handler: Arc<dyn WsEventHandler>,
 ) {
   let mut request = match config.url.as_str().into_client_request() {

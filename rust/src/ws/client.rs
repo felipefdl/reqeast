@@ -39,7 +39,7 @@ pub(crate) enum WsCommand {
 #[derive(uniffi::Object)]
 pub struct WsClient {
   runtime: Arc<tokio::runtime::Runtime>,
-  command_tx: std::sync::Mutex<Option<mpsc::Sender<WsCommand>>>,
+  command_tx: std::sync::Mutex<Option<mpsc::UnboundedSender<WsCommand>>>,
 }
 
 #[uniffi::export]
@@ -57,7 +57,7 @@ impl WsClient {
 
   pub fn connect(&self, config: WsConfig, handler: Box<dyn WsEventHandler>) -> Result<(), ReqeastError> {
     let handler: Arc<dyn WsEventHandler> = Arc::from(handler);
-    let (cmd_tx, cmd_rx) = mpsc::channel::<WsCommand>(32);
+    let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<WsCommand>();
 
     {
       let mut tx = self
@@ -94,7 +94,7 @@ impl WsClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      let _ = tx.blocking_send(WsCommand::Close);
+      let _ = tx.send(WsCommand::Close);
     }
     Ok(())
   }
@@ -108,7 +108,7 @@ impl WsClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      tx.blocking_send(cmd).map_err(|_| ReqeastError::NotConnected)?;
+      tx.send(cmd).map_err(|_| ReqeastError::NotConnected)?;
       Ok(())
     } else {
       Err(ReqeastError::NotConnected)

@@ -28,7 +28,7 @@ pub(crate) enum GrpcCommand {
 pub struct GrpcClient {
   #[allow(dead_code)]
   runtime: Arc<Runtime>,
-  command_tx: std::sync::Mutex<Option<mpsc::Sender<GrpcCommand>>>,
+  command_tx: std::sync::Mutex<Option<mpsc::UnboundedSender<GrpcCommand>>>,
 }
 
 #[uniffi::export]
@@ -53,7 +53,7 @@ impl GrpcClient {
     handler: Box<dyn GrpcEventHandler>,
   ) -> Result<(), ReqeastError> {
     let handler: Arc<dyn GrpcEventHandler> = Arc::from(handler);
-    let (cmd_tx, cmd_rx) = mpsc::channel::<GrpcCommand>(32);
+    let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<GrpcCommand>();
 
     {
       let mut tx = self
@@ -99,7 +99,7 @@ impl GrpcClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      tx.blocking_send(cmd).map_err(|_| ReqeastError::NotConnected)?;
+      tx.send(cmd).map_err(|_| ReqeastError::NotConnected)?;
       Ok(())
     } else {
       Err(ReqeastError::NotConnected)

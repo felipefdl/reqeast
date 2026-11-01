@@ -26,7 +26,7 @@ struct StreamingSession<'a> {
   config: &'a GrpcConfig,
   pool: &'a DescriptorPool,
   method: &'a MethodDescriptor,
-  cmd_rx: &'a mut mpsc::Receiver<GrpcCommand>,
+  cmd_rx: &'a mut mpsc::UnboundedReceiver<GrpcCommand>,
   handler: &'a Arc<dyn GrpcEventHandler>,
   client: &'a mut Grpc<tonic::transport::Channel>,
   path: tonic::codegen::http::uri::PathAndQuery,
@@ -39,7 +39,7 @@ pub(crate) async fn run_event_loop(
   descriptor_bytes: Vec<u8>,
   request_body: String,
   request_body_is_hex: bool,
-  mut cmd_rx: mpsc::Receiver<GrpcCommand>,
+  mut cmd_rx: mpsc::UnboundedReceiver<GrpcCommand>,
   handler: Arc<dyn GrpcEventHandler>,
 ) {
   if let Err(error) = run_event_loop_inner(
@@ -61,7 +61,7 @@ async fn run_event_loop_inner(
   descriptor_bytes: Vec<u8>,
   request_body: String,
   request_body_is_hex: bool,
-  cmd_rx: &mut mpsc::Receiver<GrpcCommand>,
+  cmd_rx: &mut mpsc::UnboundedReceiver<GrpcCommand>,
   handler: &Arc<dyn GrpcEventHandler>,
 ) -> Result<(), String> {
   let pool = descriptor_pool_from_bytes(&descriptor_bytes).map_err(|err| err.to_string())?;

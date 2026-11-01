@@ -8,7 +8,7 @@ use super::parser::SseParser;
 
 pub(crate) async fn run_event_loop(
   config: SseConfig,
-  mut cmd_rx: mpsc::Receiver<SseCommand>,
+  mut cmd_rx: mpsc::UnboundedReceiver<SseCommand>,
   handler: Arc<dyn SseEventHandler>,
 ) {
   let mut client_builder = reqwest::Client::builder();

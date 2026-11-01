@@ -45,7 +45,7 @@ pub(crate) enum SseCommand {
 #[derive(uniffi::Object)]
 pub struct SseClient {
   runtime: Arc<tokio::runtime::Runtime>,
-  command_tx: std::sync::Mutex<Option<mpsc::Sender<SseCommand>>>,
+  command_tx: std::sync::Mutex<Option<mpsc::UnboundedSender<SseCommand>>>,
 }
 
 #[uniffi::export]
@@ -63,7 +63,7 @@ impl SseClient {
 
   pub fn connect(&self, config: SseConfig, handler: Box<dyn SseEventHandler>) -> Result<(), ReqeastError> {
     let handler: Arc<dyn SseEventHandler> = Arc::from(handler);
-    let (cmd_tx, cmd_rx) = mpsc::channel::<SseCommand>(4);
+    let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<SseCommand>();
 
     {
       let mut tx = self
@@ -88,7 +88,7 @@ impl SseClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      let _ = tx.blocking_send(SseCommand::Disconnect);
+      let _ = tx.send(SseCommand::Disconnect);
     }
     Ok(())
   }

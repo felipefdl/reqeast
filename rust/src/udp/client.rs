@@ -31,7 +31,7 @@ pub(crate) enum UdpCommand {
 #[derive(uniffi::Object)]
 pub struct UdpClient {
   runtime: Arc<tokio::runtime::Runtime>,
-  command_tx: std::sync::Mutex<Option<mpsc::Sender<UdpCommand>>>,
+  command_tx: std::sync::Mutex<Option<mpsc::UnboundedSender<UdpCommand>>>,
 }
 
 #[uniffi::export]
@@ -49,7 +49,7 @@ impl UdpClient {
 
   pub fn start(&self, config: UdpConfig, handler: Box<dyn UdpEventHandler>) -> Result<(), ReqeastError> {
     let handler: Arc<dyn UdpEventHandler> = Arc::from(handler);
-    let (cmd_tx, cmd_rx) = mpsc::channel::<UdpCommand>(32);
+    let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<UdpCommand>();
 
     {
       let mut tx = self
@@ -74,7 +74,7 @@ impl UdpClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      tx.blocking_send(UdpCommand::Send(data))
+      tx.send(UdpCommand::Send(data))
         .map_err(|_| ReqeastError::NotConnected)?;
       Ok(())
     } else {
@@ -89,7 +89,7 @@ impl UdpClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      let _ = tx.blocking_send(UdpCommand::Stop);
+      let _ = tx.send(UdpCommand::Stop);
     }
     Ok(())
   }

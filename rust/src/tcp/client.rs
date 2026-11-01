@@ -34,7 +34,7 @@ pub(crate) enum TcpCommand {
 #[derive(uniffi::Object)]
 pub struct TcpClient {
   runtime: Arc<tokio::runtime::Runtime>,
-  command_tx: std::sync::Mutex<Option<mpsc::Sender<TcpCommand>>>,
+  command_tx: std::sync::Mutex<Option<mpsc::UnboundedSender<TcpCommand>>>,
 }
 
 #[uniffi::export]
@@ -52,7 +52,7 @@ impl TcpClient {
 
   pub fn connect(&self, config: TcpConfig, handler: Box<dyn TcpEventHandler>) -> Result<(), ReqeastError> {
     let handler: Arc<dyn TcpEventHandler> = Arc::from(handler);
-    let (cmd_tx, cmd_rx) = mpsc::channel::<TcpCommand>(32);
+    let (cmd_tx, cmd_rx) = mpsc::unbounded_channel::<TcpCommand>();
 
     {
       let mut tx = self
@@ -77,7 +77,7 @@ impl TcpClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      tx.blocking_send(TcpCommand::Send(data))
+      tx.send(TcpCommand::Send(data))
         .map_err(|_| ReqeastError::NotConnected)?;
       Ok(())
     } else {
@@ -92,7 +92,7 @@ impl TcpClient {
       .map_err(|e| ReqeastError::InternalError(e.to_string()))?;
 
     if let Some(ref tx) = *tx {
-      let _ = tx.blocking_send(TcpCommand::Disconnect);
+      let _ = tx.send(TcpCommand::Disconnect);
     }
     Ok(())
   }
@@ -120,5 +120,53 @@ mod tests {
     let cloned = config.clone();
     assert_eq!(cloned.host, "localhost");
     assert_eq!(cloned.port, 8080);
+  }
+
+  struct SendOnConnect {
+    client: Arc<TcpClient>,
+    result_tx: std::sync::mpsc::Sender<Result<(), String>>,
+  }
+
+  impl TcpEventHandler for SendOnConnect {
+    fn on_event(&self, event: TcpEvent) {
+      if let TcpEvent::Connected = event {
+        let result = self.client.send(b"ping\r\n".to_vec()).map_err(|e| e.to_string());
+        let _ = self.result_tx.send(result);
+      }
+    }
+  }
+
+  #[test]
+  fn send_from_event_callback_reaches_peer() {
+    use std::io::Read;
+    use std::time::Duration;
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let client = Arc::new(TcpClient::new().unwrap());
+    let (result_tx, result_rx) = std::sync::mpsc::channel();
+    let handler = SendOnConnect {
+      client: client.clone(),
+      result_tx,
+    };
+    let config = TcpConfig {
+      host: "127.0.0.1".into(),
+      port,
+      use_tls: false,
+      allow_insecure_tls: false,
+      timeout_secs: 5,
+    };
+    client.connect(config, Box::new(handler)).unwrap();
+
+    let (mut peer, _) = listener.accept().unwrap();
+    let sent = result_rx
+      .recv_timeout(Duration::from_secs(5))
+      .expect("callback never reported");
+    assert_eq!(sent, Ok(()));
+
+    peer.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut buf = [0u8; 6];
+    peer.read_exact(&mut buf).unwrap();
+    assert_eq!(&buf, b"ping\r\n");
   }
 }
