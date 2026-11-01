@@ -1,9 +1,1 @@
-New: OpenAPI 3.2 import.
-
-Improved: curl import uses a full shell parser, so quoting and line continuations work like in your terminal. -L, --max-redirs, and -m carry over to the request's redirect and timeout settings, and the -d body is kept exactly as pasted.
-
-Improved: project import is all or nothing, brings environments along, and syncs them over iCloud. If a credential can't be saved to the Keychain, Reqeast tells you.
-
-Improved: launch and large spec checks no longer block the interface.
-
-Fixed: smart dashes and quotes no longer change pasted commands and JSON. Return adds a new environment. Counts read correctly in every language. The Git token field in Settings is visible again. Cleaner layout in the New Request sheet and the gRPC editor.
+Fixed: the Send TCP Message and Send WebSocket Message actions in Shortcuts no longer fail with a "Cannot block the current thread" error.

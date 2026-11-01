@@ -1,9 +1,1 @@
-Nouveau : import OpenAPI 3.2.
-
-Amélioré : l'import curl utilise un véritable analyseur de shell, donc les guillemets et les retours à la ligne fonctionnent comme dans votre terminal. -L, --max-redirs et -m sont repris dans les réglages de redirection et de délai de la requête, et le corps -d est conservé tel que collé.
-
-Amélioré : l'import de projet s'applique entièrement ou pas du tout, inclut les environnements et les synchronise via iCloud. Si un identifiant ne peut pas être enregistré dans le Trousseau, Reqeast vous prévient.
-
-Amélioré : le lancement et la vérification des spécifications volumineuses ne bloquent plus l'interface.
-
-Corrigé : les tirets et guillemets typographiques ne modifient plus les commandes et le JSON collés. Entrée ajoute un nouvel environnement. Les nombres s'affichent correctement dans toutes les langues. Le champ du jeton Git dans les Réglages est de nouveau visible. Mise en page plus nette dans la fenêtre Nouvelle requête et dans l'éditeur gRPC.
+Corrigé : les actions Raccourcis « Envoyer un message TCP » et « Envoyer un message WebSocket » n’échouent plus avec l’erreur « Cannot block the current thread ».
