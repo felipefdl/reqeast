@@ -184,7 +184,7 @@ The cookie jar contents.
 ## Requirements
 
 - macOS (MCP export is not available on iOS/iPadOS)
-- Node.js 18+
+- Node.js 26+
 - Reqeast must be running (or have been used recently)
 - An MCP-compatible AI tool
 
