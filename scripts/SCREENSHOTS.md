@@ -18,6 +18,7 @@
 | iPhone standalone 01–03 | `iPhone 17 Pro Max` | `raw/iphone/` | portrait (~0.46) |
 | iPad standalone 01–03 | **`iPad Pro 13-inch (M5)`** | `raw/ipad/` | **~1.33 landscape** |
 | Multi collage iPad bezel (Mac/iPhone final **03**) | **`iPad Pro 11-inch (M5)`** | **`raw/ipad11/`** | **~1.45 landscape** |
+| iPhone Duo 01–04 (Pillow frame, no Pixelmator) | **`iPhone Duo`** (`DUO_SIM`) on the **iOS 27.2 iPhone Duo runtime** (pool VM, see "iPhone Duo capture" below) | `raw/duo/` | **exact** 01 outer 1398×2034, 02–04 inner 2853×2007 |
 
 **Do:**
 
@@ -75,7 +76,12 @@ LANGS=en DEVICES=ipad11 bash scripts/validate-screenshots.sh --raws-only
 | Env | Values | Effect |
 |-----|--------|--------|
 | `LANGS` | `en`, `en,ja`, … | Subset of locales |
-| `DEVICES` | `mac`, `iphone`, `ipad`, `ipad11` (comma list) | Subset of capture cells |
+| `DEVICES` | `mac`, `iphone`, `ipad`, `ipad11`, `duo` (comma list) | Subset of capture cells (default all but `duo`, which runs in the pool VM) |
+| `DUO_SIM` | simulator name | iPhone Duo device to capture on (default `iPhone Duo`) |
+| `DUO_POSE_CMD` | command | Sets the Duo pose (`closed`/`open`) outside XCTest; the duo cell then runs 01 closed, then 02–04 open. VM route: `bash scripts/duo-device-hub-pose.sh` |
+| `DUO_OUTER_DISPLAY` / `DUO_INNER_DISPLAY` | simctl display id | Displays the capture watcher takes for the UITest (defaults 1 and 3) |
+| `XCTESTRUN` | path | Run prebuilt `build-for-testing` products (`test-without-building`) instead of building |
+| `DERIVED_DATA_PATH` | path | Build the UITest cell into this DerivedData instead of the shared default |
 | `LANGUAGES` | space-separated (compose only) | Same as `LANGS` for compose |
 
 Locales: `en`, `zh-Hans`, `zh-Hant`, `ja`, `fr`, `pt-BR`, `es`, `ko`, `de`.
@@ -99,6 +105,33 @@ Locales: `en`, `zh-Hans`, `zh-Hant`, `ja`, `fr`, `pt-BR`, `es`, `ko`, `de`.
 | | **Mac multi:** Mac `02` HTTP + **iPad11 `01` project list** + iPhone `01` empty (not the same HTTP on Mac and iPad) |
 | | **iPad multi:** Mac + iPhone `01` + **iPad11 `01` (11" bezel ~1.45)** — never 13" raw in multi |
 
+**iPhone Duo** has no Pixelmator template: `scripts/compose-store-art.sh duo` (run by compose) frames the raws into `final/duo/<lang>/01–04.png` after the Duo gates, with Pillow (`scripts/compose-store-art.py`) in the templates' look: their background gradients (01 and 04 blue, 02 pink, 03 green), Archivo Bold title over Archivo Thin subtitle (`duo` in `screenshot-titles.json`; Hiragino, Heiti TC and Apple SD Gothic Neo for ja, zh, ko), a dark rounded bezel with a shadow. Titles shrink to fit the 6% side margins; a glyph the font lacks stops the run. Finals keep the raw size, RGB without alpha; the screenshot is scaled uniformly, and the folded 01 runs off the bottom edge. Slot 01 = outer display, closed, portrait, demo projects with the vertical bar. Slots 02 (HTTP editor), 03 (protocol menu), 04 (TCP session) = inner display, open flat, held in portrait (wide), split view with the request list.
+
+Rerun after new Duo raws (all 9 locales or `LANGS=…`), then stage:
+
+```sh
+bash scripts/compose-store-art.sh duo && bash scripts/prepare-screenshots-for-deliver.sh
+```
+
+**Header art** (the universal creative asset: product page header and search results, every device, one per App Store localization): `bash scripts/compose-store-art.sh header` (or `LANGS=…`) writes `assets/app-store/header/<fastlane locale>.png` (`en-US`, `de-DE`, `es-ES`, `fr-FR`, `ja`, `ko`, `pt-BR`, `zh-Hans`, `zh-Hant`; 5244×2950, committed; `screenshots/` is gitignored). Copy: `header` in `screenshot-titles.json`, a two-line headline (the "Six Protocols. One App." translations) and the app's "Your API companion" tagline; same fonts and glyph guard as the Duo frames. The chips stay untranslated. Headline and subtitle stay inside Apple's art safe area (1402×962 at x 1921, y 660); rows of request chips (method, path or host on `example.com`, result) sit above and below it, the two nearest rows inside the search results crop (about 2180×1450 around the safe area); the band below the last row stays empty for the store's own overlay.
+
+### iPhone Duo capture (pool VM, Device Hub pose)
+
+The host cannot capture Duo: its iOS 27.1 runtime refuses the hinge ("Setting hinge angle is unsupported"), so only the outer display works. The pool VM (skill `lima-vm`) has Xcode 27.2 with the **iOS 27.2 iPhone Duo runtime** (`iOS-27-2-iPhone19-4`) and an `iPhone Duo` device whose pose Device Hub changes. Xcode 27.2's XCTest has no `XCUIDevice.hinge` and screenshots only the main (outer) screen, so:
+
+- `DUO_POSE_CMD` sets the pose per pass: `scripts/duo-device-hub-pose.sh closed|open` clicks Device Hub's pose buttons (window-relative offsets, Device Hub at "Zoom To Actual Size"). A sim reboot (every locale cell) resets the pose to closed.
+- For 02–04 the UITest writes `/tmp/reqeast-duo-capture/<name>.request`; the capture script's watcher answers with `simctl io screenshot --display=3` (inner); the UITest re-encodes it without alpha and keeps its size check.
+
+Procedure (host builds, VM runs):
+
+1. Host: `xcodebuild build-for-testing -project Reqeast.xcodeproj -scheme Reqeast -destination 'generic/platform=iOS Simulator' -derivedDataPath /tmp/reqeast-duoshots-dd -only-testing:ReqeastUITests/ScreenshotTests`, then `ditto -c -k --keepParent /tmp/reqeast-duoshots-dd/Build/Products products.zip` (products built by host Xcode 27.3 run under the VM's 27.2).
+2. VM from `Clean`: `vmpal_send_files` the zip and `scripts/`; unzip both. Run `xcrun simctl runtime scan-and-mount` (a fresh revert can leave the Duo runtime unmounted: Device Hub's Start answers "simulator runtime is not available"), boot the `iPhone Duo` with `simctl boot`, and open Device Hub (`open -a /Applications/Xcode.app/Contents/Applications/DeviceHub.app`) showing it. Grant `/usr/bin/osascript` Accessibility (root `sqlite3` insert into the system `TCC.db`, `kTCCServiceAccessibility`, client type 1); the pose script reads the window frame with it.
+3. VM, detached from `vmpal_exec` (its jobs die after ~30 s; start through `python3 -c 'os.setsid()…'`): `LANGS=… DEVICES=duo XCTESTRUN=<Products>/<name>.xctestrun DUO_POSE_CMD="bash $PWD/scripts/duo-device-hub-pose.sh" bash scripts/capture-screenshots.sh` (about 4 minutes per locale).
+   The Duo runtime can also unmount mid-run: xcodebuild fails with "The iOS 27.2 simulator runtime is not available", and Device Hub keeps a stale pose (Open highlighted on a closed device, or a black screen), so later locales fail too. The capture script remounts the runtime before each cell; after a failed cell, reset before rerunning that locale: quit Device Hub, `xcrun simctl shutdown all`, `xcrun simctl runtime scan-and-mount`, boot the `iPhone Duo`, reopen Device Hub. Run one locale per `capture-screenshots.sh` call and retry any locale that ends with fewer than four raws.
+4. `vmpal_copy_out` `screenshots/raw/duo/` to the host repo, then `LANGS=… bash scripts/compose-store-art.sh duo && bash scripts/prepare-screenshots-for-deliver.sh`.
+
+With Xcode 27.3+ XCTest on a runtime that accepts the hinge, leave `DUO_POSE_CMD` unset: the UITest sets the hinge and captures every display itself in one pass.
+
 Titles: **`scripts/screenshot-titles.json`**. Update when protocol count / gRPC / copy changes. Never ship “Five Protocols” if the app has six.
 
 ### iPad demo settle (empty sidebar trap)
@@ -121,6 +154,7 @@ Titles: **`scripts/screenshot-titles.json`**. Update when protocol count / gRPC 
 | Mac title bar | Traffic lights → chips → detail title “Reqeast” (see `screenshots/references/mac-1.png`). Not: gap after lights, chips floating mid-bar, missing nav title. |
 | Final 02 | Protocol menu includes **gRPC** |
 | Locale | Non-EN chrome localized; demo **names** stay English |
+| iPhone Duo | Exact ASC sizes, no alpha (validator); 01 outer shows 4 demo projects; 02/03 inner show list + editor columns |
 
 `just screenshots-validate` enforces geometry + file size proxies for empty demos.
 
@@ -208,6 +242,7 @@ Screenshot mode loads demo data only. **Do not re-skin the title bar.** `applyMa
 ### 4–6. Pixelmator / compile / MCP
 
 - Templates: **`mac.pxd` / `iphone.pxd` / `ipad.pxd`**. Needs Pixelmator Pro + Automation permission.
+- iPhone Duo and header art: a `python3` with **Pillow** (`brew install pillow`; Xcode's `/usr/bin/python3` ships it, and the wrapper picks the first that has it). Archivo is vendored in `scripts/fonts/` (SIL OFL); CJK faces come from `/System/Library/Fonts`.
 - `RUN_SCREENSHOT_TESTS` in UITest Debug; `just test-ui` skips ScreenshotTests.
 - MCP export skipped in screenshot mode.
 
@@ -221,6 +256,7 @@ Screenshot mode loads demo data only. **Do not re-skin the title bar.** `applyMa
 | `scripts/compose-screenshots.sh` | Pixelmator compose; validate raws first + finals after |
 | `scripts/validate-screenshots.sh` | Geometry + size gates (empty demo / wrong aspect) |
 | `scripts/prepare-screenshots-for-deliver.sh` | → fastlane dirs |
+| `scripts/compose-store-art.sh` | iPhone Duo finals (`duo`, validates raws + finals) and header art (`header`), Pillow |
 | `scripts/screenshot-titles.json` | Titles (9 langs) |
 | `scripts/templates/*.pxd` | Device frames |
 
@@ -250,7 +286,7 @@ just deliver               # metadata + screenshots (iOS then Mac)
 
 | Platform | Files on ASC | Why |
 |----------|--------------|-----|
-| iOS | **6** (3 iPhone + 3 iPad) | Same locale folder; deliver sorts by pixel size |
+| iOS | **10** (3 iPhone + 3 iPad + 4 `duo_`) | Same locale folder; deliver sorts by pixel size |
 | Mac | **3** (`mac_01`…`mac_03`) | Single `APP_DESKTOP` set |
 
 Local layout: `fastlane/screenshots/{locale}/iphone_*.png` + `ipad_*.png`, and `fastlane/screenshots-mac/{locale}/mac_*.png`.
@@ -282,7 +318,9 @@ open -a Preview screenshots/final/iphone/en/0{1,2,3}.png
 | Path | Role |
 |------|------|
 | `scripts/capture-screenshots.sh` | Capture, locale map, simctl 01, CFU clear, extract |
-| `scripts/compose-screenshots.sh` | Pixelmator |
+| `scripts/compose-screenshots.sh` | Pixelmator; calls `compose-store-art.sh duo` |
+| `scripts/compose-store-art.{sh,py}` | Pillow: Duo frames, `assets/app-store/header/<fastlane locale>.png` |
+| `scripts/fonts/` | Archivo (templates' typeface) + OFL |
 | `scripts/validate-screenshots.sh` | Hard gate |
 | `scripts/prepare-screenshots-for-deliver.sh` | fastlane layout |
 | `scripts/screenshot-titles.json` | Marketing copy |

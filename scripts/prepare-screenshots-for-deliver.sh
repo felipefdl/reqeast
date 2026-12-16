@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Copies composited screenshots from screenshots/final/ into fastlane/screenshots/
 # organized by Fastlane locale codes. Deliver detects device type by image dimensions.
-# Outputs two directories: screenshots for iOS (iPhone + iPad) and screenshots-mac for macOS.
+# Outputs two directories: screenshots for iOS (iPhone, iPad, iPhone Duo) and screenshots-mac for macOS.
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
@@ -38,7 +38,8 @@ for pair in "${LOCALE_PAIRS[@]}"; do
   lang="${pair%%:*}"
   locale="${pair#*:}"
 
-  for device in iphone ipad mac; do
+  # duo_* (iPhone Duo) joins iphone_* / ipad_* in the iOS folder; deliver sorts by pixel size.
+  for device in iphone ipad duo mac; do
     src_dir="$SOURCE_DIR/$device/$lang"
     if [ ! -d "$src_dir" ]; then
       echo "WARNING: missing $src_dir"

@@ -6,7 +6,7 @@
 #   bash scripts/validate-screenshots.sh              # raws + finals if present
 #   bash scripts/validate-screenshots.sh --raws-only
 #   bash scripts/validate-screenshots.sh --finals-only
-#   LANGS=en DEVICES=mac,iphone,ipad,ipad11 bash scripts/validate-screenshots.sh
+#   LANGS=en DEVICES=mac,iphone,ipad,ipad11,duo bash scripts/validate-screenshots.sh
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -29,7 +29,7 @@ done
 
 # Default: all marketing locales / devices. Override with comma lists.
 IFS=',' read -r -a LANG_ARR <<< "${LANGS:-en,zh-Hans,zh-Hant,ja,fr,pt-BR,es,ko,de}"
-IFS=',' read -r -a DEVICE_ARR <<< "${DEVICES:-mac,iphone,ipad,ipad11}"
+IFS=',' read -r -a DEVICE_ARR <<< "${DEVICES:-mac,iphone,ipad,ipad11,duo}"
 
 errors=0
 warnings=0
@@ -60,6 +60,47 @@ with open(path, "rb") as f:
     w, h = struct.unpack(">II", f.read(8))
 print(f"{w} {h}")
 PY
+}
+
+# Prints 1 when the PNG carries alpha (RGBA / gray+alpha color type or a tRNS chunk), else 0.
+png_has_alpha() {
+    python3 - "$1" <<'PY'
+import struct, sys
+data = open(sys.argv[1], "rb").read()
+color_type = data[25]
+alpha = color_type in (4, 6)
+i = 8
+while i < len(data) and not alpha:
+    ln = struct.unpack(">I", data[i : i + 4])[0]
+    typ = data[i + 4 : i + 8]
+    if typ == b"tRNS":
+        alpha = True
+    if typ == b"IEND":
+        break
+    i += 12 + ln
+print(1 if alpha else 0)
+PY
+}
+
+# iPhone Duo slot: exact App Store Connect size for its display, no alpha.
+# Scene 01 is the outer display (portrait); 02–04 are the open inner display (wide).
+check_duo_png() {
+    local label="$1" path="$2" base="$3" w h want
+    read -r w h < <(png_wh "$path") || { fail "unreadable $path"; return 1; }
+    if [ "$base" = "01_ProjectSidebar" ] || [ "$base" = "01" ]; then
+        want="1398 2034"
+    else
+        want="2853 2007"
+    fi
+    if [ "$w $h" != "$want" ]; then
+        fail "$label ${w}x${h}; iPhone Duo needs exactly ${want/ /x} (01 outer portrait, 02–04 inner wide). Recapture; never resize"
+        return 1
+    fi
+    if [ "$(png_has_alpha "$path")" = "1" ]; then
+        fail "$label has an alpha channel; App Store Connect rejects it"
+        return 1
+    fi
+    return 0
 }
 
 # --- Raw validation ----------------------------------------------------------
@@ -176,6 +217,22 @@ validate_raws() {
                         ok "$device/$lang/${base}.png ${w}x${h} ratio=$ratio (${size}B)"
                     done
                     ;;
+                duo)
+                    for base in 01_ProjectSidebar 02_HttpRequest 03_ProtocolMenu 04_SocketView; do
+                        path="$dir/${base}.png"
+                        if [ ! -f "$path" ]; then
+                            fail "missing $device/$lang/${base}.png"
+                            continue
+                        fi
+                        check_duo_png "$device/$lang/${base}.png" "$path" "$base" || continue
+                        size=$(stat -f%z "$path" 2>/dev/null || stat -c%s "$path")
+                        # 01 shows the four demo projects on the outer display, not the empty welcome.
+                        if [ "$base" = "01_ProjectSidebar" ] && [ "$size" -lt 200000 ]; then
+                            fail "$device/$lang/${base}.png too small ($size bytes) — demo projects missing? Recapture with -screenshotMode"
+                        fi
+                        ok "$device/$lang/${base}.png (${size}B)"
+                    done
+                    ;;
                 *)
                     fail "unknown device '$device'"
                     ;;
@@ -227,12 +284,33 @@ validate_finals() {
     done
 }
 
+# iPhone Duo finals are framed by scripts/compose-store-art.sh (same size as their raws): 01–04.
+validate_duo_finals() {
+    local lang slot path size
+    for lang in "${LANG_ARR[@]}"; do
+        [ -d "$FINAL_DIR/duo/$lang" ] || { fail "missing final duo/$lang"; continue; }
+        for slot in 01 02 03 04; do
+            path="$FINAL_DIR/duo/$lang/${slot}.png"
+            if [ ! -f "$path" ]; then
+                fail "missing final duo/$lang/${slot}.png"
+                continue
+            fi
+            check_duo_png "final duo/$lang/${slot}.png" "$path" "$slot" || continue
+            size=$(stat -f%z "$path" 2>/dev/null || stat -c%s "$path")
+            ok "final duo/$lang/${slot}.png (${size}B)"
+        done
+    done
+}
+
 if [ "$FINALSONLY" -eq 0 ]; then
     validate_raws
 fi
 if [ "$RAWSONLY" -eq 0 ]; then
     if [ -d "$FINAL_DIR" ]; then
         validate_finals
+        for d in "${DEVICE_ARR[@]}"; do
+            if [ "$d" = "duo" ]; then validate_duo_finals; fi
+        done
     fi
 fi
 

@@ -346,5 +346,224 @@
         "subtitle": "Synchronisiert über iCloud. Sonst nichts."
       }
     }
+  },
+  "duo": {
+    "01": {
+      "en": {
+        "title": "Test and Debug APIs on iPhone",
+        "subtitle": "HTTP, gRPC, WebSocket, SSE, TCP/TLS, and UDP"
+      },
+      "zh-Hans": {
+        "title": "在 iPhone 上测试和调试 API",
+        "subtitle": "HTTP、gRPC、WebSocket、SSE、TCP/TLS 和 UDP"
+      },
+      "zh-Hant": {
+        "title": "在 iPhone 上測試和除錯 API",
+        "subtitle": "HTTP、gRPC、WebSocket、SSE、TCP/TLS 和 UDP"
+      },
+      "ja": {
+        "title": "iPhone で API をテスト・デバッグ",
+        "subtitle": "HTTP、gRPC、WebSocket、SSE、TCP/TLS、UDP"
+      },
+      "fr": {
+        "title": "Testez vos API sur iPhone",
+        "subtitle": "HTTP, gRPC, WebSocket, SSE, TCP/TLS et UDP"
+      },
+      "pt-BR": {
+        "title": "Teste e depure APIs no iPhone",
+        "subtitle": "HTTP, gRPC, WebSocket, SSE, TCP/TLS e UDP"
+      },
+      "es": {
+        "title": "Prueba y depura APIs en iPhone",
+        "subtitle": "HTTP, gRPC, WebSocket, SSE, TCP/TLS y UDP"
+      },
+      "ko": {
+        "title": "iPhone에서 API 테스트 및 디버깅",
+        "subtitle": "HTTP, gRPC, WebSocket, SSE, TCP/TLS, UDP"
+      },
+      "de": {
+        "title": "APIs testen und debuggen auf iPhone",
+        "subtitle": "HTTP, gRPC, WebSocket, SSE, TCP/TLS und UDP"
+      }
+    },
+    "02": {
+      "en": {
+        "title": "Unfold for More Room",
+        "subtitle": "Requests and editor side by side"
+      },
+      "zh-Hans": {
+        "title": "展开屏幕，空间更大",
+        "subtitle": "请求列表与编辑器并排显示"
+      },
+      "zh-Hant": {
+        "title": "展開螢幕，空間更大",
+        "subtitle": "請求列表與編輯器並排顯示"
+      },
+      "ja": {
+        "title": "開けば、画面がもっと広く",
+        "subtitle": "リクエスト一覧とエディタを並べて表示"
+      },
+      "fr": {
+        "title": "Dépliez pour plus d'espace",
+        "subtitle": "Requêtes et éditeur côte à côte"
+      },
+      "pt-BR": {
+        "title": "Abra para ter mais espaço",
+        "subtitle": "Requisições e editor lado a lado"
+      },
+      "es": {
+        "title": "Despliega para tener más espacio",
+        "subtitle": "Solicitudes y editor lado a lado"
+      },
+      "ko": {
+        "title": "펼치면 더 넓게",
+        "subtitle": "요청 목록과 편집기를 나란히"
+      },
+      "de": {
+        "title": "Aufklappen für mehr Platz",
+        "subtitle": "Anfragen und Editor nebeneinander"
+      }
+    },
+    "03": {
+      "en": {
+        "title": "Six Protocols. One App.",
+        "subtitle": "Raw Sockets. Zero Overhead."
+      },
+      "zh-Hans": {
+        "title": "六种协议，一个应用。",
+        "subtitle": "原生套接字，直连无损。"
+      },
+      "zh-Hant": {
+        "title": "六種協定，一個應用。",
+        "subtitle": "原生套接字，直連無損。"
+      },
+      "ja": {
+        "title": "6つのプロトコル。1つのアプリ。",
+        "subtitle": "生ソケット。オーバーヘッドなし。"
+      },
+      "fr": {
+        "title": "Six protocoles. Une app.",
+        "subtitle": "Sockets natifs. Aucun compromis."
+      },
+      "pt-BR": {
+        "title": "Seis protocolos. Um app.",
+        "subtitle": "Sockets diretos. Zero overhead."
+      },
+      "es": {
+        "title": "Seis protocolos. Una app.",
+        "subtitle": "Sockets directos. Cero overhead."
+      },
+      "ko": {
+        "title": "여섯 프로토콜. 하나의 앱.",
+        "subtitle": "로우 소켓. 제로 오버헤드."
+      },
+      "de": {
+        "title": "Sechs Protokolle. Eine App.",
+        "subtitle": "Raw Sockets. Kein Overhead."
+      }
+    },
+    "04": {
+      "en": {
+        "title": "Watch Every Byte",
+        "subtitle": "Live TCP, TLS, and UDP sessions"
+      },
+      "zh-Hans": {
+        "title": "每个字节，尽收眼底",
+        "subtitle": "实时 TCP、TLS 和 UDP 会话"
+      },
+      "zh-Hant": {
+        "title": "每個位元組，一覽無遺",
+        "subtitle": "即時 TCP、TLS 和 UDP 工作階段"
+      },
+      "ja": {
+        "title": "すべてのバイトを見届ける",
+        "subtitle": "TCP・TLS・UDP のセッションをリアルタイムで"
+      },
+      "fr": {
+        "title": "Chaque octet sous vos yeux",
+        "subtitle": "Sessions TCP, TLS et UDP en direct"
+      },
+      "pt-BR": {
+        "title": "Veja cada byte",
+        "subtitle": "Sessões TCP, TLS e UDP ao vivo"
+      },
+      "es": {
+        "title": "Mira cada byte",
+        "subtitle": "Sesiones TCP, TLS y UDP en directo"
+      },
+      "ko": {
+        "title": "모든 바이트를 한눈에",
+        "subtitle": "실시간 TCP, TLS, UDP 세션"
+      },
+      "de": {
+        "title": "Jedes Byte im Blick",
+        "subtitle": "Live-Sitzungen über TCP, TLS und UDP"
+      }
+    }
+  },
+  "header": {
+    "en": {
+      "title": [
+        "Six Protocols.",
+        "One App."
+      ],
+      "subtitle": "Your API Companion"
+    },
+    "zh-Hans": {
+      "title": [
+        "六种协议，",
+        "一个应用。"
+      ],
+      "subtitle": "你的 API 伙伴"
+    },
+    "zh-Hant": {
+      "title": [
+        "六種協定，",
+        "一個應用。"
+      ],
+      "subtitle": "你的 API 夥伴"
+    },
+    "ja": {
+      "title": [
+        "6つのプロトコル。",
+        "1つのアプリ。"
+      ],
+      "subtitle": "あなたの API パートナー"
+    },
+    "fr": {
+      "title": [
+        "Six protocoles.",
+        "Une app."
+      ],
+      "subtitle": "Votre compagnon API"
+    },
+    "pt-BR": {
+      "title": [
+        "Seis protocolos.",
+        "Um app."
+      ],
+      "subtitle": "Seu companheiro de API"
+    },
+    "es": {
+      "title": [
+        "Seis protocolos.",
+        "Una app."
+      ],
+      "subtitle": "Tu compañero de API"
+    },
+    "ko": {
+      "title": [
+        "여섯 프로토콜.",
+        "하나의 앱."
+      ],
+      "subtitle": "당신의 API 파트너"
+    },
+    "de": {
+      "title": [
+        "Sechs Protokolle.",
+        "Eine App."
+      ],
+      "subtitle": "Dein API-Begleiter"
+    }
   }
 }

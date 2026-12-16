@@ -5,13 +5,13 @@
 
 import XCTest
 
-final class SpecImportUITests: XCTestCase {
-    private var app: XCUIApplication!
-    private var importSheet: XCUIElement?
+nonisolated final class SpecImportUITests: XCTestCase {
+    @MainActor private var app: XCUIApplication!
+    @MainActor private var importSheet: XCUIElement?
 
-    private var sheet: XCUIElement { importSheet ?? app }
+    @MainActor private var sheet: XCUIElement { importSheet ?? app }
 
-    override func setUpWithError() throws {
+    @MainActor override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-screenshotMode", "-specImportUITest"]
@@ -19,7 +19,7 @@ final class SpecImportUITests: XCTestCase {
         UITestHelpers.waitForDemoData(in: app)
     }
 
-    func testImportIntoExistingProjectMergesRequests() throws {
+    @MainActor func testImportIntoExistingProjectMergesRequests() throws {
         selectProject(named: "Weather API")
         openImportSpecSheet()
         selectPasteSourceTab()
@@ -54,7 +54,7 @@ final class SpecImportUITests: XCTestCase {
         )
     }
 
-    func testQuickImportCreatesPetstoreProjectInSidebar() throws {
+    @MainActor func testQuickImportCreatesPetstoreProjectInSidebar() throws {
         openImportSpecSheet()
         selectPasteSourceTab()
         waitForPasteContent()
@@ -88,7 +88,7 @@ final class SpecImportUITests: XCTestCase {
         )
     }
 
-    func testPastePreviewShowsDetectedOpenAPI31Format() throws {
+    @MainActor func testPastePreviewShowsDetectedOpenAPI31Format() throws {
         openImportSpecSheet()
         selectPasteSourceTab()
         waitForPasteContent()
@@ -111,7 +111,7 @@ final class SpecImportUITests: XCTestCase {
         )
     }
 
-    func testQuickImportPasteFlowShowsBaseUrlInEditor() throws {
+    @MainActor func testQuickImportPasteFlowShowsBaseUrlInEditor() throws {
         openImportSpecSheet()
         selectPasteSourceTab()
         waitForPasteContent()
@@ -150,14 +150,14 @@ final class SpecImportUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func selectProject(named name: String) {
+    @MainActor private func selectProject(named name: String) {
         let projectRow = UITestHelpers.projectRow(named: name, in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5), "Project \(name) should exist")
         UITestHelpers.press(projectRow)
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    private func revealImportTargetControls() {
+    @MainActor private func revealImportTargetControls() {
         #if os(iOS)
         let maxAttempts = 8
         #else
@@ -170,7 +170,7 @@ final class SpecImportUITests: XCTestCase {
         }
     }
 
-    private func scrollImportSheetDown() {
+    @MainActor private func scrollImportSheetDown() {
         let scrollView = sheet.scrollViews.firstMatch
         if scrollView.waitForExistence(timeout: 1) {
             let start = scrollView.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
@@ -187,7 +187,7 @@ final class SpecImportUITests: XCTestCase {
         #endif
     }
 
-    private func searchScopes() -> [XCUIElement] {
+    @MainActor private func searchScopes() -> [XCUIElement] {
         var scopes: [XCUIElement] = [app]
         if let sheetWindow = importSheet {
             scopes.insert(sheetWindow, at: 0)
@@ -195,7 +195,7 @@ final class SpecImportUITests: XCTestCase {
         return scopes
     }
 
-    private func importTargetButtonVisible() -> Bool {
+    @MainActor private func importTargetButtonVisible() -> Bool {
         let ids = [
             "spec-import-import-target-existingProject",
             "spec-import-import-target",
@@ -212,7 +212,7 @@ final class SpecImportUITests: XCTestCase {
         return false
     }
 
-    private func selectImportTargetExistingProject() {
+    @MainActor private func selectImportTargetExistingProject() {
         if importTargetShowsExistingProjectOptions() { return }
 
         revealImportTargetControls()
@@ -245,7 +245,7 @@ final class SpecImportUITests: XCTestCase {
         XCTFail("Could not select Existing project import target")
     }
 
-    private func selectExistingProject(named name: String) {
+    @MainActor private func selectExistingProject(named name: String) {
         let optionID = "spec-import-existing-project-\(name)"
         #if os(iOS)
         let maxScrollAttempts = 8
@@ -263,7 +263,7 @@ final class SpecImportUITests: XCTestCase {
     }
 
     @discardableResult
-    private func tapExistingProjectOption(id optionID: String, name: String) -> Bool {
+    @MainActor private func tapExistingProjectOption(id optionID: String, name: String) -> Bool {
         for scope in searchScopes() {
             let directCandidates: [XCUIElement] = [
                 scope.buttons[optionID].firstMatch,
@@ -317,7 +317,7 @@ final class SpecImportUITests: XCTestCase {
         return false
     }
 
-    private func scrollUntilHittable(_ element: XCUIElement, maxAttempts: Int = 10) {
+    @MainActor private func scrollUntilHittable(_ element: XCUIElement, maxAttempts: Int = 10) {
         var attempts = 0
         while element.exists && !element.isHittable && attempts < maxAttempts {
             scrollImportSheetDown()
@@ -327,7 +327,7 @@ final class SpecImportUITests: XCTestCase {
     }
 
     @discardableResult
-    private func selectPickerOption(named name: String) -> Bool {
+    @MainActor private func selectPickerOption(named name: String) -> Bool {
         #if os(iOS)
         let wheel = app.pickerWheels.firstMatch
         if wheel.waitForExistence(timeout: 2) {
@@ -349,13 +349,13 @@ final class SpecImportUITests: XCTestCase {
         return false
     }
 
-    private func importTargetShowsExistingProjectOptions() -> Bool {
+    @MainActor private func importTargetShowsExistingProjectOptions() -> Bool {
         sheet.descendants(matching: .any)["spec-import-existing-project-picker"].firstMatch
             .waitForExistence(timeout: 3)
     }
 
     @discardableResult
-    private func selectMenuItem(named name: String) -> Bool {
+    @MainActor private func selectMenuItem(named name: String) -> Bool {
         let candidates: [XCUIElement] = [
             app.menuItems[name].firstMatch,
             app.menuBars.menuItems[name].firstMatch,
@@ -370,11 +370,11 @@ final class SpecImportUITests: XCTestCase {
         return false
     }
 
-    private func openImportSpecSheet() {
+    @MainActor private func openImportSpecSheet() {
         importSheet = UITestHelpers.openImportSpecSheet(in: app)
     }
 
-    private func selectPasteSourceTab() {
+    @MainActor private func selectPasteSourceTab() {
         let pasteTabID = "spec-import-source-tab-paste"
         let candidates: [XCUIElement] = [
             sheet.buttons[pasteTabID].firstMatch,
@@ -406,14 +406,14 @@ final class SpecImportUITests: XCTestCase {
         XCTFail("Could not find Paste source tab in Import Spec sheet")
     }
 
-    private func pastePetstoreYAML() {
+    @MainActor private func pastePetstoreYAML() {
         let pasteEditor = findPasteEditor()
         XCTAssertNotNil(pasteEditor, "Paste editor should exist")
         guard let pasteEditor else { return }
         UITestHelpers.paste(Self.petstore31YAML, into: pasteEditor, scope: sheet)
     }
 
-    private func findPasteEditor() -> XCUIElement? {
+    @MainActor private func findPasteEditor() -> XCUIElement? {
         let candidates = [
             sheet.textViews["spec-import-paste-editor"].firstMatch,
             sheet.scrollViews["spec-import-paste-editor"].firstMatch,
@@ -427,7 +427,7 @@ final class SpecImportUITests: XCTestCase {
         return nil
     }
 
-    private func waitForPasteContent() {
+    @MainActor private func waitForPasteContent() {
         let continueButton = sheet.buttons["spec-import-continue-button"].firstMatch
         var attempts = 0
         while attempts < 20 {
@@ -440,14 +440,14 @@ final class SpecImportUITests: XCTestCase {
         XCTFail("Paste editor should accept spec content; continue disabled, byte count: \(label)")
     }
 
-    private func accessibilityText(for element: XCUIElement) -> String {
+    @MainActor private func accessibilityText(for element: XCUIElement) -> String {
         let label = element.label
         if !label.isEmpty { return label }
         if let value = element.value as? String, !value.isEmpty { return value }
         return ""
     }
 
-    private func tapContinueAndWaitForPreview() {
+    @MainActor private func tapContinueAndWaitForPreview() {
         let continueButton = sheet.buttons["spec-import-continue-button"].firstMatch
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
         XCTAssertTrue(continueButton.isEnabled, "Continue should be enabled after pasting spec content")
@@ -459,7 +459,7 @@ final class SpecImportUITests: XCTestCase {
     }
 
     /// Minimal OpenAPI 3.1 petstore fixture (4 operations).
-    private static let petstore31YAML = """
+    @MainActor private static let petstore31YAML = """
     openapi: 3.1.0
     info:
       title: OpenAPI 3.1 Petstore

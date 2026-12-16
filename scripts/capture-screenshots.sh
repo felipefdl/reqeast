@@ -27,8 +27,61 @@ IPHONE_SIM="iPhone 17 Pro Max"
 # Standalone App Store iPad frames (13"). Multi-device collage plates are 11" — separate pass.
 IPAD_SIM="iPad Pro 13-inch (M5)"
 IPAD11_SIM="iPad Pro 11-inch (M5)"
+# iPhone Duo (foldable): the UITest closes or opens the hinge per slot. Override the name
+# to capture on a dedicated device (DUO_SIM="Reqeast Duo Capture").
+DUO_SIM="${DUO_SIM:-iPhone Duo}"
+# Without hinge control in XCTest (before Xcode 27.3, or a runtime that refuses the angle),
+# set DUO_POSE_CMD to a command taking `closed` or `open` that sets the pose outside the
+# test (scripts/duo-device-hub-pose.sh clicks Device Hub). The duo cell then runs two
+# passes: 01 closed, then 02–04 open flat.
+DUO_POSE_CMD="${DUO_POSE_CMD:-}"
+# XCTest before Xcode 27.3 only screenshots the main (outer) Duo screen. ScreenshotTests then
+# asks for the slot's display through DUO_CAPTURE_DIR and duo_capture_watcher takes it with
+# `simctl io screenshot --display` (ids as this simulator numbers them: outer 1, inner 3).
+DUO_CAPTURE_DIR="/tmp/reqeast-duo-capture"
+DUO_OUTER_DISPLAY="${DUO_OUTER_DISPLAY:-1}"
+DUO_INNER_DISPLAY="${DUO_INNER_DISPLAY:-3}"
 
-# LANGS=en,ja  DEVICES=mac,iphone,ipad,ipad11
+# Runs while a Duo test pass runs: answers each `<name>.request` (outer|inner) from the
+# UITest with `<name>.png` of that display. Args: udid
+duo_capture_watcher() {
+    local udid="$1" req name display
+    rm -rf "$DUO_CAPTURE_DIR"
+    mkdir -p "$DUO_CAPTURE_DIR"
+    while :; do
+        for req in "$DUO_CAPTURE_DIR"/*.request; do
+            [ -e "$req" ] || continue
+            name="$(basename "$req" .request)"
+            display="$DUO_INNER_DISPLAY"
+            [ "$(cat "$req")" = "outer" ] && display="$DUO_OUTER_DISPLAY"
+            rm -f "$req"
+            # Write then rename: the UITest reads the PNG as soon as it exists.
+            if xcrun simctl io "$udid" screenshot --display="$display" \
+                "$DUO_CAPTURE_DIR/$name.tmp.png" >/dev/null 2>&1; then
+                mv "$DUO_CAPTURE_DIR/$name.tmp.png" "$DUO_CAPTURE_DIR/$name.png"
+            else
+                echo "  WARNING: simctl could not capture display $display for $name" >&2
+            fi
+        done
+        sleep 0.25
+    done
+}
+# Optional: build into this DerivedData path instead of the shared default.
+DERIVED_DATA_ARGS=()
+if [ -n "${DERIVED_DATA_PATH:-}" ]; then
+    DERIVED_DATA_ARGS=(-derivedDataPath "$DERIVED_DATA_PATH")
+fi
+# Optional: run prebuilt test products (`xcodebuild build-for-testing` output) instead of
+# building here. The iPhone Duo VM route uses it (scripts/SCREENSHOTS.md, "iPhone Duo").
+if [ -n "${XCTESTRUN:-}" ]; then
+    XCODEBUILD_TEST_ARGS=(test-without-building -xctestrun "$XCTESTRUN")
+else
+    XCODEBUILD_TEST_ARGS=(test -project "$PROJECT_DIR/Reqeast.xcodeproj" -scheme Reqeast
+        ${DERIVED_DATA_ARGS[@]+"${DERIVED_DATA_ARGS[@]}"})
+fi
+
+# LANGS=en,ja  DEVICES=mac,iphone,ipad,ipad11,duo
+# duo is opt-in: it needs the iOS 27.2 iPhone Duo runtime (pool VM, SCREENSHOTS.md).
 if [ -n "${LANGS:-}" ]; then
     IFS=',' read -r -a LANGUAGES <<< "$LANGS"
 else
@@ -52,8 +105,9 @@ build_devices() {
             iphone) DEVICES+=("iphone|platform=iOS Simulator,name=$IPHONE_SIM") ;;
             ipad) DEVICES+=("ipad|platform=iOS Simulator,name=$IPAD_SIM") ;;
             ipad11) DEVICES+=("ipad11|platform=iOS Simulator,name=$IPAD11_SIM") ;;
+            duo) DEVICES+=("duo|platform=iOS Simulator,name=$DUO_SIM") ;;
             *)
-                echo "ERROR: unknown device '$d' (use mac,iphone,ipad,ipad11)" >&2
+                echo "ERROR: unknown device '$d' (use mac,iphone,ipad,ipad11,duo)" >&2
                 exit 1
                 ;;
         esac
@@ -164,7 +218,8 @@ for entry in entries:
             or att.get("fileName")
             or ""
         )
-        if not file_name:
+        # Failed tests also attach screen recordings (.mp4) and issue text (.txt).
+        if not file_name or not file_name.lower().endswith(".png"):
             continue
         src = os.path.join(tmp_dir, file_name)
         if not os.path.isfile(src):
@@ -330,6 +385,8 @@ for name in sorted(os.listdir(dst)):
         bad = True
     if device == "mac" and ratio < 1.0:
         bad = True
+    if device == "duo" and (w, h) not in ((1398, 2034), (2853, 2007)):
+        bad = True  # outer portrait or inner wide, exact App Store Connect sizes
     if bad:
         print(f"  WARNING: {name} looks wrong for {device}: {w}x{h} (ratio {ratio:.2f})", file=sys.stderr)
 PY
@@ -681,10 +738,14 @@ for device_entry in "${DEVICES[@]}"; do
         fi
 
         # Pre-boot sim and strip system tips before UITest screenshots
-        if [ "$device_name" = "iphone" ] || [ "$device_name" = "ipad" ] || [ "$device_name" = "ipad11" ]; then
+        if [ "$device_name" != "mac" ]; then
             sim_for_device="$IPHONE_SIM"
             [ "$device_name" = "ipad" ] && sim_for_device="$IPAD_SIM"
             [ "$device_name" = "ipad11" ] && sim_for_device="$IPAD11_SIM"
+            [ "$device_name" = "duo" ] && sim_for_device="$DUO_SIM"
+            # The iOS 27.2 iPhone Duo runtime can unmount mid-run (device turns
+            # "unavailable, runtime profile not found"); remount it before every cell.
+            [ "$device_name" = "duo" ] && { xcrun simctl runtime scan-and-mount >/dev/null 2>&1 || true; }
             sim_udid=$(xcrun simctl list devices available --json 2>/dev/null | \
                 python3 -c "
 import sys, json
@@ -701,44 +762,72 @@ for rt, devs in d['devices'].items():
         fi
 
         local_result="/tmp/reqeast-screenshots-${device_name}-${lang}.xcresult"
-        rm -rf "$local_result"
 
+        # Passes: "pose|filter". Only the iPhone Duo with DUO_POSE_CMD has two passes.
+        test_passes=()
         if [ "$device_name" = "mac" ]; then
-            test_filter="-only-testing:ReqeastUITests/ScreenshotTests"
+            test_passes=("|-only-testing:ReqeastUITests/ScreenshotTests")
         elif [ "$device_name" = "ipad11" ]; then
             # Multi collage: 01 project list + 02 HTTP (Mac multi uses ipad11/02).
             # UITest test01: XCUIDevice landscape + 8s demo settle + CFU dismiss.
-            test_filter="-only-testing:ReqeastUITests/ScreenshotTests/test01_ProjectSidebar -only-testing:ReqeastUITests/ScreenshotTests/test02_HttpRequest"
+            test_passes=("|-only-testing:ReqeastUITests/ScreenshotTests/test01_ProjectSidebar -only-testing:ReqeastUITests/ScreenshotTests/test02_HttpRequest")
+        elif [ "$device_name" = "duo" ]; then
+            # iPhone Duo: 01 on the outer display (demos), 02–04 on the open inner display.
+            duo_outer="-only-testing:ReqeastUITests/ScreenshotTests/test01_ProjectSidebar"
+            duo_inner="-only-testing:ReqeastUITests/ScreenshotTests/test02_HttpRequest -only-testing:ReqeastUITests/ScreenshotTests/test03_ProtocolMenu -only-testing:ReqeastUITests/ScreenshotTests/test04_SocketView"
+            if [ -n "$DUO_POSE_CMD" ]; then
+                test_passes=("closed|$duo_outer" "open|$duo_inner")
+            else
+                test_passes=("|$duo_outer $duo_inner")
+            fi
         elif [ "$device_name" = "ipad" ]; then
             # 13" standalone: full set via UITest (landscape + locale + CFU).
-            test_filter="-only-testing:ReqeastUITests/ScreenshotTests/test01_ProjectSidebar -only-testing:ReqeastUITests/ScreenshotTests/test02_HttpRequest -only-testing:ReqeastUITests/ScreenshotTests/test03_ProtocolMenu -only-testing:ReqeastUITests/ScreenshotTests/test04_SocketView"
+            test_passes=("|-only-testing:ReqeastUITests/ScreenshotTests/test01_ProjectSidebar -only-testing:ReqeastUITests/ScreenshotTests/test02_HttpRequest -only-testing:ReqeastUITests/ScreenshotTests/test03_ProtocolMenu -only-testing:ReqeastUITests/ScreenshotTests/test04_SocketView")
         else
             # iPhone: 01 from simctl empty; UITest 02–04.
-            test_filter="-only-testing:ReqeastUITests/ScreenshotTests/test02_HttpRequest -only-testing:ReqeastUITests/ScreenshotTests/test03_ProtocolMenu -only-testing:ReqeastUITests/ScreenshotTests/test04_SocketView"
+            test_passes=("|-only-testing:ReqeastUITests/ScreenshotTests/test02_HttpRequest -only-testing:ReqeastUITests/ScreenshotTests/test03_ProtocolMenu -only-testing:ReqeastUITests/ScreenshotTests/test04_SocketView")
         fi
 
-        # -testLanguage / -testRegion constrain the app + test host localization.
-        # SCREENSHOT_LANG is also read by ScreenshotTests for launchArguments.
-        # shellcheck disable=SC2086
-        if ! SCREENSHOT_LANG="$lang" \
-            SCREENSHOT_APPLE_LOCALE="$apple_locale" \
-            SCREENSHOT_PLATFORM="$device_name" \
-            xcodebuild test \
-            -project "$PROJECT_DIR/Reqeast.xcodeproj" \
-            -scheme Reqeast \
-            $test_filter \
-            -destination "$destination" \
-            -resultBundlePath "$local_result" \
-            -parallel-testing-enabled NO \
-            -testLanguage "$test_lang" \
-            -testRegion "$test_region" \
-            2>&1 | tail -12; then
-            echo "  FAILED ($device_name / $lang)"
-            failures=$((failures + 1))
-        fi
+        for test_pass in "${test_passes[@]}"; do
+            pose="${test_pass%%|*}"
+            test_filter="${test_pass#*|}"
+            if [ -n "$pose" ]; then
+                echo "  pose: $pose"
+                $DUO_POSE_CMD "$pose"
+            fi
+            rm -rf "$local_result"
+            watcher_pid=""
+            if [ "$device_name" = "duo" ] && [ -n "${sim_udid:-}" ]; then
+                duo_capture_watcher "$sim_udid" &
+                watcher_pid=$!
+            fi
 
-        extract_from_xcresult "$local_result" "$device_name" "$lang" || true
-        rm -rf "$local_result"
+            # -testLanguage / -testRegion constrain the app + test host localization.
+            # SCREENSHOT_LANG is also read by ScreenshotTests for launchArguments.
+            # shellcheck disable=SC2086
+            if ! SCREENSHOT_LANG="$lang" \
+                SCREENSHOT_APPLE_LOCALE="$apple_locale" \
+                SCREENSHOT_PLATFORM="$device_name" \
+                xcodebuild "${XCODEBUILD_TEST_ARGS[@]}" \
+                $test_filter \
+                -destination "$destination" \
+                -resultBundlePath "$local_result" \
+                -parallel-testing-enabled NO \
+                -testLanguage "$test_lang" \
+                -testRegion "$test_region" \
+                2>&1 | tail -12; then
+                echo "  FAILED ($device_name / $lang${pose:+ / $pose})"
+                failures=$((failures + 1))
+            fi
+
+            if [ -n "$watcher_pid" ]; then
+                kill "$watcher_pid" 2>/dev/null || true
+                wait "$watcher_pid" 2>/dev/null || true
+                rm -rf "$DUO_CAPTURE_DIR"
+            fi
+            extract_from_xcresult "$local_result" "$device_name" "$lang" || true
+            rm -rf "$local_result"
+        done
 
         # iPad multi + standalone 01: UITest forces landscape/locale/CFU, but list paint is
         # often empty white while a11y is hittable. simctl -screenshotMode + 8s settles demos.
@@ -755,7 +844,7 @@ done
 echo "Done. Raw screenshots in $OUTPUT_DIR"
 if [ "$failures" -gt 0 ]; then
     echo "WARNING: $failures capture cell(s) failed. Inspect logs and re-run those device/lang pairs."
-    echo "Partial re-run: LANGS=<lang> DEVICES=<mac|iphone|ipad|ipad11> bash scripts/capture-screenshots.sh"
+    echo "Partial re-run: LANGS=<lang> DEVICES=<mac|iphone|ipad|ipad11|duo> bash scripts/capture-screenshots.sh"
     exit 1
 fi
 

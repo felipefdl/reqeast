@@ -5,10 +5,10 @@
 
 import XCTest
 
-final class ReqeastUITests: XCTestCase {
-    var app: XCUIApplication!
+nonisolated final class ReqeastUITests: XCTestCase {
+    @MainActor var app: XCUIApplication!
 
-    override func setUpWithError() throws {
+    @MainActor override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-screenshotMode"]
@@ -18,7 +18,7 @@ final class ReqeastUITests: XCTestCase {
 
     // MARK: - ProjectManagerView Tests
 
-    func testSidebarShowsProjects() throws {
+    @MainActor func testSidebarShowsProjects() throws {
         let projectNames = ["Weather API", "Stripe Payments", "Chat Platform", "IoT Gateway"]
         for name in projectNames {
             let row = UITestHelpers.projectRow(named: name, in: app)
@@ -26,7 +26,7 @@ final class ReqeastUITests: XCTestCase {
         }
     }
 
-    func testSelectProjectShowsRequests() throws {
+    @MainActor func testSelectProjectShowsRequests() throws {
         let projectRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5))
         UITestHelpers.press(projectRow)
@@ -36,7 +36,7 @@ final class ReqeastUITests: XCTestCase {
         XCTAssertTrue(requestRow.waitForExistence(timeout: 5), "Request row should appear after selecting project")
     }
 
-    func testSelectRequestShowsEditor() throws {
+    @MainActor func testSelectRequestShowsEditor() throws {
         let projectRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5))
         UITestHelpers.press(projectRow)
@@ -52,7 +52,7 @@ final class ReqeastUITests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 5), "Editor should appear after selecting request")
     }
 
-    func testProjectSwitching() throws {
+    @MainActor func testProjectSwitching() throws {
         // Select Weather API project
         let weatherRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         XCTAssertTrue(weatherRow.waitForExistence(timeout: 5))
@@ -78,7 +78,7 @@ final class ReqeastUITests: XCTestCase {
         XCTAssertTrue(tcpRequest.waitForExistence(timeout: 5), "TCP request should appear for IoT project")
     }
 
-    func testCreateProjectSheet() throws {
+    @MainActor func testCreateProjectSheet() throws {
         // The sidebar Add control is a menu; New Project opens the create sheet.
         let addButton = UITestHelpers.sidebarAddControl(in: app)
         XCTAssertTrue(addButton.waitForExistence(timeout: 5), "Add menu should exist")
@@ -100,7 +100,7 @@ final class ReqeastUITests: XCTestCase {
 
     // MARK: - HttpRequestView Tests
 
-    func testHttpRequestTabSwitching() throws {
+    @MainActor func testHttpRequestTabSwitching() throws {
         navigateToHttpRequest()
 
         // Look for tab buttons (Params, Headers, etc.)
@@ -112,7 +112,7 @@ final class ReqeastUITests: XCTestCase {
         }
     }
 
-    func testHttpResponseEmptyState() throws {
+    @MainActor func testHttpResponseEmptyState() throws {
         navigateToHttpRequest()
 
         // Check for "No Response" empty state
@@ -120,7 +120,7 @@ final class ReqeastUITests: XCTestCase {
         XCTAssertTrue(noResponse.waitForExistence(timeout: 5), "No Response empty state should appear")
     }
 
-    func testHttpMethodPicker() throws {
+    @MainActor func testHttpMethodPicker() throws {
         navigateToHttpRequest()
 
         // The method picker should show GET for the demo request.
@@ -134,7 +134,7 @@ final class ReqeastUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func navigateToHttpRequest() {
+    @MainActor private func navigateToHttpRequest() {
         let projectRow = UITestHelpers.projectRow(named: "Weather API", in: app)
         if projectRow.waitForExistence(timeout: 5) {
             UITestHelpers.press(projectRow)

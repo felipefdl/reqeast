@@ -498,6 +498,10 @@ for doc in "mac.pxd" "iphone.pxd" "ipad.pxd"; do
     osascript -e "tell application \"Pixelmator Pro\" to tell document \"$doc\" to close without saving" 2>/dev/null || true
 done
 
+# iPhone Duo has no Pixelmator template: Pillow frames its raws with the templates' look.
+LANGS="${LANGS:-${LANGUAGES// /,}}" \
+    bash "$SCRIPT_DIR/compose-store-art.sh" duo
+
 echo "Done. Final screenshots in $FINAL_DIR"
 echo ""
 echo "Validating finals..."

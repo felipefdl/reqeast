@@ -72,7 +72,7 @@ Query by identifier, not localized label text.
 
 **Protocol picker**: `protocol-picker-http`, `protocol-picker-tcp`, `protocol-picker-udp`, `protocol-picker-webSocket`, `protocol-picker-sse`, `protocol-picker-grpc`
 
-**gRPC editor**: `grpc-authority-field`, `grpc-send-button`, `grpc-manage-proto-library`, `grpc-import-proto`, `grpc-proto-library-done`, `grpc-proto-library-import`, `protoBundleRow-<uuid>`, `grpcReadOnlyBanner`
+**gRPC editor**: `grpc-authority-field`, `grpc-send-button`, `grpc-manage-proto-library`, `grpc-import-proto`, `grpc-proto-library-done`, `grpc-proto-library-import`, `grpc-proto-library-cancel-import` / `grpc-proto-library-confirm-import` (footer pair while picked files wait), `protoBundleRow-<uuid>`, `grpcReadOnlyBanner`
 
 **Other**: `spec-export-export-button`, `http-request-url-field`, `Add`, `add-request-menu`, `Projects`
 
@@ -94,7 +94,8 @@ Add `.accessibilityIdentifier(...)` in app code before writing UI tests.
 
 - **Enable:** UITest Debug defines `RUN_SCREENSHOT_TESTS`. `just test-ui` skips this class. Capture: `just screenshots-capture` / `just screenshots`.
 - **Cases:** `test01_` … `test04_` (`03` = protocol menu, must include gRPC).
-- **Lang/config:** `SCREENSHOT_LANG` + `SCREENSHOT_APPLE_LOCALE` + `SCREENSHOT_PLATFORM` + **`/tmp/reqeast-screenshot-config`** (`lang`, `appleLocale`, `platform=mac|iphone|ipad|ipad11`). Not shell `$TMPDIR`.
+- **Lang/config:** `SCREENSHOT_LANG` + `SCREENSHOT_APPLE_LOCALE` + `SCREENSHOT_PLATFORM` + **`/tmp/reqeast-screenshot-config`** (`lang`, `appleLocale`, `platform=mac|iphone|ipad|ipad11|duo`). Not shell `$TMPDIR`.
+- **iPhone Duo (`duo`):** `duoDisplay` per test (01 outer, 02–04 inner) set through `XCUIDevice.shared.hinge`; `saveScreenshot` picks the `XCUIScreen` at that display’s exact ASC size and fails otherwise.
 - **macOS:** `app.activate()`; **do not** mutate title bar / toolbar in screenshot mode (match real `open -a` / `references/mac-1.png`); AppKit fallback only if WindowGroup never appears; `screencapture -l` of the real WindowGroup window.
 - **iPhone `01`:** empty welcome (`-screenshotEmpty`) intentional.
 - **iPad 13":** landscape demos → `raw/ipad/` (~1.33). **iPad 11":** multi only → `raw/ipad11/` (~1.45). UITest forces landscape + CFU; capture then simctl `-screenshotMode` **8s** demo fill (`reboot=0`). SpringBoard date language: locale + sim shutdown/boot per cell.

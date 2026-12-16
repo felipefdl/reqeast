@@ -5,6 +5,7 @@
 
 import XCTest
 #if canImport(UIKit)
+import ImageIO
 import UIKit
 #endif
 
@@ -19,13 +20,13 @@ private enum ScreenshotTestGate {
     #endif
 }
 
-final class ScreenshotTests: XCTestCase {
-    private var outputDir = ""
-    private var lang = "en"
-    /// mac | iphone | ipad — resolved in loadConfig (env / config file / screen geometry).
-    private var platform = "mac"
+nonisolated final class ScreenshotTests: XCTestCase {
+    @MainActor private var outputDir = ""
+    @MainActor private var lang = "en"
+    /// mac | iphone | ipad | ipad11 | duo — resolved in loadConfig (env / config file / screen geometry).
+    @MainActor private var platform = "mac"
 
-    override func setUpWithError() throws {
+    @MainActor override func setUp() async throws {
         try XCTSkipUnless(
             ScreenshotTestGate.enabled,
             "Screenshot tests are opt-in. Run `just screenshots-capture` or `just test-ui-screenshots`."
@@ -36,10 +37,12 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Screenshots
 
-    func test01_ProjectSidebar() throws {
+    @MainActor func test01_ProjectSidebar() throws {
         #if os(iOS)
-        let phone = UIDevice.current.userInterfaceIdiom == .phone
-        if phone {
+        // iPhone Duo: the one outer-display slot (closed, portrait), demo projects in the
+        // vertical-bar layout. Every other Duo scene uses the inner display.
+        duoDisplay = .outer
+        if !isIPadTarget && !isDuoTarget {
             let app = launchApp(mode: "-screenshotEmpty")
             waitForUI(app)
             saveScreenshot(app, name: "01_ProjectSidebar")
@@ -66,7 +69,7 @@ final class ScreenshotTests: XCTestCase {
         #endif
     }
 
-    func test02_HttpRequest() throws {
+    @MainActor func test02_HttpRequest() throws {
         let app = launchApp()
         waitForUI(app)
 
@@ -85,7 +88,7 @@ final class ScreenshotTests: XCTestCase {
         saveScreenshot(app, name: "02_HttpRequest")
     }
 
-    func test03_ProtocolMenu() throws {
+    @MainActor func test03_ProtocolMenu() throws {
         let app = launchApp()
         waitForUI(app)
 
@@ -114,7 +117,7 @@ final class ScreenshotTests: XCTestCase {
         saveScreenshot(app, name: "03_ProtocolMenu")
     }
 
-    func test04_SocketView() throws {
+    @MainActor func test04_SocketView() throws {
         let app = launchApp()
         waitForUI(app)
 
@@ -135,14 +138,44 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - Helpers
 
-    private var appleLocale = "en_US"
+    @MainActor private var appleLocale = "en_US"
 
     #if os(iOS)
     /// `ipad` = 13" standalone marketing; `ipad11` = multi-device collage plate.
-    private var isIPadTarget: Bool { platform == "ipad" || platform == "ipad11" }
+    @MainActor private var isIPadTarget: Bool { platform == "ipad" || platform == "ipad11" }
+    /// `duo` = iPhone Duo. Each test picks the display that tells its story (`duoDisplay`).
+    @MainActor private var isDuoTarget: Bool { platform == "duo" }
+    @MainActor private var duoDisplay = DuoDisplay.inner
+
+    /// iPhone Duo displays at App Store Connect sizes, device held in portrait: the outer
+    /// display is a tall phone, the open inner display is wide (book pose, split view).
+    enum DuoDisplay {
+        case outer, inner
+
+        var hingeAngle: CGFloat { self == .outer ? 0 : .pi }
+        var pixelSize: (Int, Int) { self == .outer ? (1398, 2034) : (2853, 2007) }
+    }
+
+    /// Closes or fully opens the hinge so the app runs on the slot's display.
+    /// XCTest older than Xcode 27.3 has no `hinge` (unrecognized selector): there the
+    /// capture script sets the pose in Device Hub before each pass (scripts/SCREENSHOTS.md),
+    /// and `saveScreenshot` still fails a frame taken on the wrong display.
+    @MainActor private func applyDuoDisplayIfNeeded() {
+        guard isDuoTarget,
+              XCUIDevice.shared.responds(to: NSSelectorFromString("hinge")),
+              let hinge = XCUIDevice.shared.hinge
+        else { return }
+        XCUIDevice.shared.orientation = .portrait
+        // Set without reading: simulators can refuse to report the angle.
+        hinge.angle = duoDisplay.hingeAngle
+        Thread.sleep(forTimeInterval: 2.0)
+    }
     #endif
 
-    private func loadConfig() {
+    /// Capture cells the capture script passes as `platform` (see scripts/SCREENSHOTS.md).
+    private static let platforms: Set<String> = ["mac", "iphone", "ipad", "ipad11", "duo"]
+
+    @MainActor private func loadConfig() {
         let tmpDir = FileManager.default.temporaryDirectory
         var localeFromEnvOrFile = false
         var platformFromEnvOrFile = false
@@ -156,8 +189,7 @@ final class ScreenshotTests: XCTestCase {
             localeFromEnvOrFile = true
         }
         if let envPlatform = ProcessInfo.processInfo.environment["SCREENSHOT_PLATFORM"],
-           envPlatform == "mac" || envPlatform == "iphone" || envPlatform == "ipad"
-            || envPlatform == "ipad11" {
+           Self.platforms.contains(envPlatform) {
             platform = envPlatform
             platformFromEnvOrFile = true
         }
@@ -182,7 +214,7 @@ final class ScreenshotTests: XCTestCase {
                     localeFromEnvOrFile = true
                 }
                 if key == "platform",
-                   value == "mac" || value == "iphone" || value == "ipad" || value == "ipad11" {
+                   Self.platforms.contains(value) {
                     platform = value
                     platformFromEnvOrFile = true
                 }
@@ -200,9 +232,10 @@ final class ScreenshotTests: XCTestCase {
             #if os(macOS)
             platform = "mac"
             #else
-            // UIDevice.idiom in the runner can mis-report phone on iPad destinations.
-            let shortSide = min(UIScreen.main.bounds.width, UIScreen.main.bounds.height)
-            if shortSide >= 700 || UIDevice.current.userInterfaceIdiom == .pad {
+            // Neither the runner's idiom nor its screen describes the app's destination;
+            // size the captured display instead.
+            let displaySize = XCUIScreen.main.screenshot().image.size
+            if min(displaySize.width, displaySize.height) >= 700 {
                 platform = "ipad"
             } else {
                 platform = "iphone"
@@ -219,7 +252,7 @@ final class ScreenshotTests: XCTestCase {
         NSLog("ScreenshotTests config lang=\(lang) appleLocale=\(appleLocale) platform=\(platform)")
     }
 
-    private static func appleLocale(for lang: String) -> String {
+    @MainActor private static func appleLocale(for lang: String) -> String {
         switch lang {
         case "en": return "en_US"
         case "zh-Hans": return "zh_CN"
@@ -234,9 +267,10 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    private func launchApp(mode: String = "-screenshotMode") -> XCUIApplication {
+    @MainActor private func launchApp(mode: String = "-screenshotMode") -> XCUIApplication {
         #if os(iOS)
         forceIPadLandscapeIfNeeded()
+        applyDuoDisplayIfNeeded()
         #endif
 
         let app = XCUIApplication()
@@ -265,7 +299,7 @@ final class ScreenshotTests: XCTestCase {
     #if os(iOS)
     /// Marketing iPad bezels are landscape. Multitasking iPad often ignores a single
     /// orientation write; retry until the device reports landscape (or timeout).
-    private func forceIPadLandscapeIfNeeded() {
+    @MainActor private func forceIPadLandscapeIfNeeded() {
         guard isIPadTarget else { return }
         let device = XCUIDevice.shared
         for _ in 0..<20 {
@@ -281,7 +315,7 @@ final class ScreenshotTests: XCTestCase {
     }
     #endif
 
-    private func waitForUI(_ app: XCUIApplication) {
+    @MainActor private func waitForUI(_ app: XCUIApplication) {
         // macOS UI tests launch the app without ordering a window front. Without
         // activate(), XCTest never sees a window and the app never appears on screen.
         UITestHelpers.activateAndWaitForWindow(app, timeout: 15)
@@ -294,14 +328,14 @@ final class ScreenshotTests: XCTestCase {
         #endif
     }
 
-    private func waitForDemoData(_ app: XCUIApplication) {
+    @MainActor private func waitForDemoData(_ app: XCUIApplication) {
         UITestHelpers.waitForDemoData(in: app, timeout: 20)
     }
 
     #if os(iOS)
     /// Simulator chrome promos (e.g. "Ready for Apple Intelligence" CFU banner) ruin marketing frames.
     /// Capture script clears CFU defaults; this is the last-resort swipe/tap before save.
-    private func dismissSystemChromeTips() {
+    @MainActor private func dismissSystemChromeTips() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         // Prefer SpringBoard only — scanning the app a11y tree for "intelligence" is slow
         // and can disturb the UI under test.
@@ -343,7 +377,7 @@ final class ScreenshotTests: XCTestCase {
     }
     #endif
 
-    private func saveScreenshot(_ app: XCUIApplication, name: String) {
+    @MainActor private func saveScreenshot(_ app: XCUIApplication, name: String) {
         // outputDir already includes platform (mac|iphone|ipad|ipad11) from loadConfig
         let dir = "\(outputDir)/\(lang)"
         let path = "\(dir)/\(name).png"
@@ -371,8 +405,7 @@ final class ScreenshotTests: XCTestCase {
         #else
         forceIPadLandscapeIfNeeded()
         dismissSystemChromeTips()
-        let screenshot = XCUIScreen.main.screenshot()
-        var png = screenshot.pngRepresentation
+        var png = duoScreenshotPNG(name: name) ?? XCUIScreen.main.screenshot().pngRepresentation
         // Simulator framebuffer stays portrait (e.g. 2064×2752) even when the interface
         // is landscape: content is sideways in the PNG. Rotate CW 270° so marketing
         // landscape bezels get upright wide frames (e.g. 2752×2064 / 2420×1668).
@@ -387,6 +420,9 @@ final class ScreenshotTests: XCTestCase {
            let (w, h) = pngPixelSize(png),
            h > w {
             XCTFail("iPad screenshot \(name) is still portrait \(w)x\(h) after landscape fix")
+        }
+        if isDuoTarget, let size = pngPixelSize(png), size != duoDisplay.pixelSize {
+            XCTFail("iPhone Duo screenshot \(name) is \(size.0)x\(size.1), expected \(duoDisplay.pixelSize)")
         }
         #endif
 
@@ -413,7 +449,62 @@ final class ScreenshotTests: XCTestCase {
     }
 
     #if os(iOS)
-    private func pngPixelSize(_ data: Data) -> (Int, Int)? {
+    /// iPhone Duo has two screens; capture the one the slot's display uses (nil off Duo).
+    @MainActor private func duoScreenshotPNG(name: String) -> Data? {
+        guard isDuoTarget else { return nil }
+        return XCUIScreen.screens
+            .map { $0.screenshot().pngRepresentation }
+            .first { pngPixelSize($0).map { $0 == duoDisplay.pixelSize } ?? false }
+            ?? externalDuoScreenshotPNG(name: name)
+    }
+
+    /// Shared with `capture-screenshots.sh`, which creates it when it can capture a display.
+    private static let duoCaptureDir = "/tmp/reqeast-duo-capture"
+
+    /// XCTest before Xcode 27.3 only sees the main (outer) screen. The capture script then
+    /// takes the slot's display with `simctl io screenshot --display`: this writes
+    /// `<name>.request` (outer|inner) and waits for `<name>.png`. simctl PNGs carry an alpha
+    /// channel App Store Connect refuses, so the frame is re-encoded opaque at 1:1 pixels.
+    @MainActor private func externalDuoScreenshotPNG(name: String) -> Data? {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: Self.duoCaptureDir) else { return nil }
+        let png = "\(Self.duoCaptureDir)/\(name).png"
+        try? fm.removeItem(atPath: png)
+        let request = duoDisplay == .outer ? "outer" : "inner"
+        guard (try? request.write(
+            toFile: "\(Self.duoCaptureDir)/\(name).request", atomically: true, encoding: .utf8
+        )) != nil else { return nil }
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline {
+            if let data = fm.contents(atPath: png) { return opaquePNG(data) }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return nil
+    }
+
+    @MainActor private func opaquePNG(_ data: Data) -> Data? {
+        guard let image = UIImage(data: data), let cgImage = image.cgImage,
+              let context = CGContext(
+                  data: nil,
+                  width: cgImage.width,
+                  height: cgImage.height,
+                  bitsPerComponent: 8,
+                  bytesPerRow: 0,
+                  space: cgImage.colorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
+              )
+        else { return nil }
+        context.draw(cgImage, in: CGRect(x: 0, y: 0, width: cgImage.width, height: cgImage.height))
+        let out = NSMutableData()
+        guard let opaque = context.makeImage(),
+              let destination = CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil)
+        else { return nil }
+        CGImageDestinationAddImage(destination, opaque, nil)
+        guard CGImageDestinationFinalize(destination) else { return nil }
+        return out as Data
+    }
+
+    @MainActor private func pngPixelSize(_ data: Data) -> (Int, Int)? {
         guard data.count >= 24 else { return nil }
         // PNG IHDR: 8 sig + 4 len + 4 "IHDR" + 4 width + 4 height
         let w = data.subdata(in: 16..<20).withUnsafeBytes { $0.load(as: UInt32.self).bigEndian }
@@ -422,7 +513,7 @@ final class ScreenshotTests: XCTestCase {
     }
 
     /// Match `sips -r 270`: portrait buffer with landscape UI → upright landscape PNG.
-    private func rotatePNGClockwise270(_ data: Data) -> Data? {
+    @MainActor private func rotatePNGClockwise270(_ data: Data) -> Data? {
         guard let image = UIImage(data: data), let cgImage = image.cgImage else { return nil }
         let srcW = cgImage.width
         let srcH = cgImage.height
@@ -450,7 +541,7 @@ final class ScreenshotTests: XCTestCase {
     #endif
 
     #if os(macOS)
-    private func findWindowId(for appName: String) -> UInt32? {
+    @MainActor private func findWindowId(for appName: String) -> UInt32? {
         let windowList = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] ?? []
         // Prefer the largest on-screen layer-0 window owned by the app.
         // Prefer windows with a non-empty name (real WindowGroup). Untitled surfaces are

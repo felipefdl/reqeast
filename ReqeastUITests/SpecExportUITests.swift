@@ -5,13 +5,13 @@
 
 import XCTest
 
-final class SpecExportUITests: XCTestCase {
-    private var app: XCUIApplication!
-    private var importSheet: XCUIElement?
+nonisolated final class SpecExportUITests: XCTestCase {
+    @MainActor private var app: XCUIApplication!
+    @MainActor private var importSheet: XCUIElement?
 
-    private var sheet: XCUIElement { importSheet ?? app }
+    @MainActor private var sheet: XCUIElement { importSheet ?? app }
 
-    override func setUpWithError() throws {
+    @MainActor override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-screenshotMode", "-specImportUITest", "-specExportUITest"]
@@ -19,7 +19,7 @@ final class SpecExportUITests: XCTestCase {
         UITestHelpers.waitForDemoData(in: app)
     }
 
-    func testExportPetstoreReimportSameOpCount() throws {
+    @MainActor func testExportPetstoreReimportSameOpCount() throws {
         importPetstoreProject()
         exportPetstoreProject()
 
@@ -39,7 +39,7 @@ final class SpecExportUITests: XCTestCase {
 
     // MARK: - Import helpers
 
-    private func importPetstoreProject() {
+    @MainActor private func importPetstoreProject() {
         openImportSpecSheet()
         selectPasteSourceTab()
         waitForPasteContent()
@@ -58,7 +58,7 @@ final class SpecExportUITests: XCTestCase {
 
     // MARK: - Export helpers
 
-    private func exportPetstoreProject() {
+    @MainActor private func exportPetstoreProject() {
         #if os(iOS)
         let backButton = app.buttons["Projects"].firstMatch
         if backButton.waitForExistence(timeout: 3) {
@@ -71,7 +71,7 @@ final class SpecExportUITests: XCTestCase {
         #endif
     }
 
-    private func exportOpenAPIFromFileMenu() {
+    @MainActor private func exportOpenAPIFromFileMenu() {
         let fileMenu = app.menuBars.menuBarItems["File"].firstMatch
         XCTAssertTrue(fileMenu.waitForExistence(timeout: 5), "File menu should exist")
         UITestHelpers.press(fileMenu)
@@ -92,11 +92,11 @@ final class SpecExportUITests: XCTestCase {
 
     // MARK: - Import sheet helpers
 
-    private func openImportSpecSheet() {
+    @MainActor private func openImportSpecSheet() {
         importSheet = UITestHelpers.openImportSpecSheet(in: app)
     }
 
-    private func openImportSpecSheetForReimport() {
+    @MainActor private func openImportSpecSheetForReimport() {
         #if os(iOS)
         importSheet = UITestHelpers.openImportSpecSheet(in: app)
         #else
@@ -104,7 +104,7 @@ final class SpecExportUITests: XCTestCase {
         #endif
     }
 
-    private func openImportSpecSheetFromFileMenu() {
+    @MainActor private func openImportSpecSheetFromFileMenu() {
         app.activate()
         Thread.sleep(forTimeInterval: 0.5)
 
@@ -124,7 +124,7 @@ final class SpecExportUITests: XCTestCase {
         importSheet = sheetWindow.waitForExistence(timeout: 2) ? sheetWindow : app
     }
 
-    private func selectPasteSourceTab() {
+    @MainActor private func selectPasteSourceTab() {
         let pasteTabID = "spec-import-source-tab-paste"
         let candidates: [XCUIElement] = [
             sheet.buttons[pasteTabID].firstMatch,
@@ -153,7 +153,7 @@ final class SpecExportUITests: XCTestCase {
         XCTFail("Could not find Paste source tab in Import Spec sheet")
     }
 
-    private func waitForPasteContent() {
+    @MainActor private func waitForPasteContent() {
         let continueButton = sheet.buttons["spec-import-continue-button"].firstMatch
         var attempts = 0
         while attempts < 20 {
@@ -164,7 +164,7 @@ final class SpecExportUITests: XCTestCase {
         XCTFail("Paste editor should accept exported spec content")
     }
 
-    private func tapContinueAndWaitForPreview() {
+    @MainActor private func tapContinueAndWaitForPreview() {
         let continueButton = sheet.buttons["spec-import-continue-button"].firstMatch
         XCTAssertTrue(continueButton.waitForExistence(timeout: 5))
         XCTAssertTrue(continueButton.isEnabled, "Continue should be enabled after pasting spec content")
@@ -175,7 +175,7 @@ final class SpecExportUITests: XCTestCase {
         )
     }
 
-    private func accessibilityText(for element: XCUIElement) -> String {
+    @MainActor private func accessibilityText(for element: XCUIElement) -> String {
         let label = element.label
         if !label.isEmpty { return label }
         if let value = element.value as? String, !value.isEmpty { return value }

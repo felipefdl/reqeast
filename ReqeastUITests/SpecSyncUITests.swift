@@ -5,24 +5,24 @@
 
 import XCTest
 
-final class SpecSyncUITests: XCTestCase {
-    private var app: XCUIApplication!
-    private var importSheet: XCUIElement?
+nonisolated final class SpecSyncUITests: XCTestCase {
+    @MainActor private var app: XCUIApplication!
+    @MainActor private var importSheet: XCUIElement?
 
-    private var sheet: XCUIElement { importSheet ?? app }
+    @MainActor private var sheet: XCUIElement { importSheet ?? app }
 
-    private static let testSpecURL = "https://spec-sync-ui.example.test/petstore.yaml"
-    private static let projectName = "Spec Sync UI Test"
-    private static let listPetsName = "List all pets"
-    private static let getPetByIdName = "Find pet by ID"
-    private static let customListName = "My custom list"
+    @MainActor private static let testSpecURL = "https://spec-sync-ui.example.test/petstore.yaml"
+    @MainActor private static let projectName = "Spec Sync UI Test"
+    @MainActor private static let listPetsName = "List all pets"
+    @MainActor private static let getPetByIdName = "Find pet by ID"
+    @MainActor private static let customListName = "My custom list"
 
-    override func setUpWithError() throws {
+    @MainActor override func setUp() async throws {
         continueAfterFailure = false
         launchApp(includeRenameHook: false)
     }
 
-    func testLinkedImportEditNameSyncPreservesName() throws {
+    @MainActor func testLinkedImportEditNameSyncPreservesName() throws {
         app.terminate()
         launchApp(includeRenameHook: true)
         importLinkedProjectFromURL()
@@ -43,7 +43,7 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    func testLinkedURLPreviewShowsLinkedDisclaimer() throws {
+    @MainActor func testLinkedURLPreviewShowsLinkedDisclaimer() throws {
         openImportSpecSheet()
         selectURLSourceTab()
         waitForURLContent()
@@ -56,7 +56,7 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    func testSyncReviewSummaryShowsModifiedAndRemovedCounts() throws {
+    @MainActor func testSyncReviewSummaryShowsModifiedAndRemovedCounts() throws {
         importLinkedProjectFromURL()
         selectProject(named: Self.projectName)
         openSpecLinkPanel()
@@ -76,7 +76,7 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    func testSyncReviewCancelDismissesWithoutApplyingChanges() throws {
+    @MainActor func testSyncReviewCancelDismissesWithoutApplyingChanges() throws {
         importLinkedProjectFromURL()
         selectProject(named: Self.projectName)
         openSpecLinkPanel()
@@ -106,7 +106,7 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    func testRemovedOpShowsStaleBadgeAndKeepsRequest() throws {
+    @MainActor func testRemovedOpShowsStaleBadgeAndKeepsRequest() throws {
         importLinkedProjectFromURL()
         selectProject(named: Self.projectName)
         runSyncReviewAndApply()
@@ -130,7 +130,7 @@ final class SpecSyncUITests: XCTestCase {
 
     // MARK: - Import + sync helpers
 
-    private func importLinkedProjectFromURL() {
+    @MainActor private func importLinkedProjectFromURL() {
         openImportSpecSheet()
         selectURLSourceTab()
         waitForURLContent()
@@ -138,7 +138,7 @@ final class SpecSyncUITests: XCTestCase {
         tapImportAndWaitForProject()
     }
 
-    private func runSyncReviewAndApply() {
+    @MainActor private func runSyncReviewAndApply() {
         openSpecLinkPanel()
         tapCheckForUpdates()
         waitForSyncReviewSheet()
@@ -149,7 +149,7 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    private func openSpecLinkPanel() {
+    @MainActor private func openSpecLinkPanel() {
         let badge = app.descendants(matching: .any)[SpecSyncAccessibilityID.toolbarBadge].firstMatch
         XCTAssertTrue(badge.waitForExistence(timeout: 10), "Spec toolbar badge should be visible for linked project")
         UITestHelpers.assertLinkedSpecBadge(in: app)
@@ -160,11 +160,11 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    private var specLinkPanel: XCUIElement {
+    @MainActor private var specLinkPanel: XCUIElement {
         app.descendants(matching: .any)[SpecSyncAccessibilityID.specLinkPanel].firstMatch
     }
 
-    private func tapCheckForUpdates() {
+    @MainActor private func tapCheckForUpdates() {
         let candidates: [XCUIElement] = [
             specLinkPanel.buttons[SpecSyncAccessibilityID.checkForUpdatesButton].firstMatch,
             specLinkPanel.buttons["Check for updates"].firstMatch,
@@ -181,14 +181,14 @@ final class SpecSyncUITests: XCTestCase {
         XCTFail("Check for updates button should appear in spec link panel for linked URL import")
     }
 
-    private func waitForSyncReviewSheet() {
+    @MainActor private func waitForSyncReviewSheet() {
         XCTAssertTrue(
             app.staticTexts[SpecSyncAccessibilityID.summaryCounts].firstMatch.waitForExistence(timeout: 15),
             "Sync review sheet should show change summary"
         )
     }
 
-    private func tapApplyOnReviewSheet() {
+    @MainActor private func tapApplyOnReviewSheet() {
         let applyButton = app.buttons[SpecSyncAccessibilityID.applyButton].firstMatch
         XCTAssertTrue(applyButton.waitForExistence(timeout: 5))
         XCTAssertTrue(applyButton.isEnabled, "Apply should be enabled with default selections")
@@ -196,14 +196,14 @@ final class SpecSyncUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    private func tapCancelOnReviewSheet() {
+    @MainActor private func tapCancelOnReviewSheet() {
         let cancelButton = app.buttons[SpecSyncAccessibilityID.cancelButton].firstMatch
         XCTAssertTrue(cancelButton.waitForExistence(timeout: 5))
         UITestHelpers.press(cancelButton)
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    private func waitForRenamedRequest() {
+    @MainActor private func waitForRenamedRequest() {
         XCTAssertTrue(
             UITestHelpers.requestRow(named: Self.customListName, in: app).waitForExistence(timeout: 10),
             "UITest rename hook should rename listPets request before sync"
@@ -212,7 +212,7 @@ final class SpecSyncUITests: XCTestCase {
 
     // MARK: - Import helpers
 
-    private func launchApp(includeRenameHook: Bool) {
+    @MainActor private func launchApp(includeRenameHook: Bool) {
         app = XCUIApplication()
         var arguments = ["-screenshotMode", "-specSyncUITest"]
         if includeRenameHook {
@@ -224,7 +224,7 @@ final class SpecSyncUITests: XCTestCase {
         waitForAppReady()
     }
 
-    private func waitForAppReady() {
+    @MainActor private func waitForAppReady() {
         UITestHelpers.activateAndWaitForWindow(app)
         let readyMarker = app.buttons["Add"].firstMatch
         let fileMenu = app.menuBars.menuBarItems["File"].firstMatch
@@ -234,11 +234,11 @@ final class SpecSyncUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.0)
     }
 
-    private func openImportSpecSheet() {
+    @MainActor private func openImportSpecSheet() {
         importSheet = UITestHelpers.openImportSpecSheet(in: app)
     }
 
-    private func selectURLSourceTab() {
+    @MainActor private func selectURLSourceTab() {
         let candidates: [XCUIElement] = [
             sheet.buttons["spec-import-source-tab-url"].firstMatch,
             sheet.radioButtons["spec-import-source-tab-url"].firstMatch,
@@ -265,7 +265,7 @@ final class SpecSyncUITests: XCTestCase {
         XCTFail("Could not find URL source tab in Import Spec sheet")
     }
 
-    private func waitForURLContent() {
+    @MainActor private func waitForURLContent() {
         let fetchButton = sheet.buttons["spec-import-fetch-button"].firstMatch
         var attempts = 0
         while attempts < 20 {
@@ -278,7 +278,7 @@ final class SpecSyncUITests: XCTestCase {
         XCTFail("URL field should be prefilled for sync UITest, got: \(value)")
     }
 
-    private func tapFetchAndWaitForPreview(expectedOperationCount: Int) {
+    @MainActor private func tapFetchAndWaitForPreview(expectedOperationCount: Int) {
         let fetchButton = sheet.buttons["spec-import-fetch-button"].firstMatch
         XCTAssertTrue(fetchButton.waitForExistence(timeout: 5))
         UITestHelpers.press(fetchButton)
@@ -295,7 +295,7 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    private func tapImportAndWaitForProject() {
+    @MainActor private func tapImportAndWaitForProject() {
         let importButton = sheet.buttons["spec-import-import-button"].firstMatch
         XCTAssertTrue(importButton.waitForExistence(timeout: 5))
         XCTAssertTrue(importButton.isEnabled, "Import should be enabled on preview")
@@ -329,7 +329,7 @@ final class SpecSyncUITests: XCTestCase {
         )
     }
 
-    private func selectProject(named name: String) {
+    @MainActor private func selectProject(named name: String) {
         let projectRow = UITestHelpers.projectRow(named: name, in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5), "Project \(name) should exist")
         UITestHelpers.press(projectRow)
@@ -337,7 +337,7 @@ final class SpecSyncUITests: XCTestCase {
     }
 
     @discardableResult
-    private func selectMenuItem(named name: String) -> Bool {
+    @MainActor private func selectMenuItem(named name: String) -> Bool {
         let candidates: [XCUIElement] = [
             app.menuItems[name].firstMatch,
             app.menuBars.menuItems[name].firstMatch,
@@ -351,7 +351,7 @@ final class SpecSyncUITests: XCTestCase {
         return false
     }
 
-    private func accessibilityText(for element: XCUIElement) -> String {
+    @MainActor private func accessibilityText(for element: XCUIElement) -> String {
         let label = element.label
         if !label.isEmpty { return label }
         if let value = element.value as? String, !value.isEmpty { return value }

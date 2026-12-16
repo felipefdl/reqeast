@@ -5,10 +5,10 @@
 
 import XCTest
 
-final class GrpcUITests: XCTestCase {
-    private var app: XCUIApplication!
+nonisolated final class GrpcUITests: XCTestCase {
+    @MainActor private var app: XCUIApplication!
 
-    override func setUpWithError() throws {
+    @MainActor override func setUp() async throws {
         continueAfterFailure = false
         app = XCUIApplication()
         app.launchArguments = ["-screenshotMode"]
@@ -16,7 +16,7 @@ final class GrpcUITests: XCTestCase {
         UITestHelpers.waitForDemoData(in: app)
     }
 
-    func testCreateGrpcRequestFromProtocolPicker() throws {
+    @MainActor func testCreateGrpcRequestFromProtocolPicker() throws {
         createGrpcRequest()
 
         let authorityField = app.textFields["grpc-authority-field"].firstMatch
@@ -26,7 +26,7 @@ final class GrpcUITests: XCTestCase {
         )
     }
 
-    func testGrpcEditorShowsSchemaAndRpcSections() throws {
+    @MainActor func testGrpcEditorShowsSchemaAndRpcSections() throws {
         createGrpcRequest()
 
         let authorityField = app.textFields["grpc-authority-field"].firstMatch
@@ -47,7 +47,7 @@ final class GrpcUITests: XCTestCase {
         )
     }
 
-    func testOpenProtoLibrarySheet() throws {
+    @MainActor func testOpenProtoLibrarySheet() throws {
         createGrpcRequest()
 
         let manageButton = app.buttons["grpc-manage-proto-library"].firstMatch
@@ -76,7 +76,7 @@ final class GrpcUITests: XCTestCase {
         XCTAssertFalse(doneButton.exists, "Proto library sheet should dismiss on Done")
     }
 
-    func testBodyModeAndSendControlsPresent() throws {
+    @MainActor func testBodyModeAndSendControlsPresent() throws {
         createGrpcRequest()
 
         let bodyHeading = app.staticTexts["Request Body"].firstMatch
@@ -103,7 +103,7 @@ final class GrpcUITests: XCTestCase {
 
     // MARK: - Helpers
 
-    private func createGrpcRequest() {
+    @MainActor private func createGrpcRequest() {
         selectProject(named: "Weather API")
         openProtocolPicker()
         selectGrpcProtocol()
@@ -117,14 +117,14 @@ final class GrpcUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    private func selectProject(named name: String) {
+    @MainActor private func selectProject(named name: String) {
         let projectRow = UITestHelpers.projectRow(named: name, in: app)
         XCTAssertTrue(projectRow.waitForExistence(timeout: 5), "Project \(name) should exist")
         UITestHelpers.press(projectRow)
         Thread.sleep(forTimeInterval: 0.5)
     }
 
-    private func openProtocolPicker() {
+    @MainActor private func openProtocolPicker() {
         #if os(macOS)
         let newRequestButton = app.buttons["New Request"].firstMatch
         if newRequestButton.waitForExistence(timeout: 5) {
@@ -150,7 +150,7 @@ final class GrpcUITests: XCTestCase {
         )
     }
 
-    private func selectGrpcProtocol() {
+    @MainActor private func selectGrpcProtocol() {
         let candidates: [XCUIElement] = [
             app.buttons["protocol-picker-grpc"].firstMatch,
             app.descendants(matching: .any)["protocol-picker-grpc"].firstMatch,
