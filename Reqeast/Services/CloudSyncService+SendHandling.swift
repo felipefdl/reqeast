@@ -221,6 +221,12 @@ extension CloudSyncService {
         case .operationCancelled:
             logger.info("Save cancelled for \(recordID.recordName)")
 
+        case .partialFailure, .resultsTruncated, .changeTokenExpired, .alreadyShared, .tooManyParticipants,
+             .participantMayNeedVerification, .participantAlreadyInvited, .assetNotAvailable:
+            // Batch, fetch, and sharing codes; a per-record save should never carry them.
+            logger.fault("Unexpected save error for \(recordID.recordName), not retrying: \(error)")
+            syncState.report(.fromCloudKit(error))
+
         @unknown default:
             logger.fault("Unknown save error for \(recordID.recordName), not retrying: \(error)")
             syncState.report(.fromCloudKit(error))
@@ -266,7 +272,11 @@ extension CloudSyncService {
             syncState.report(.fromCloudKit(error))
 
         case .permissionFailure, .invalidArguments, .limitExceeded, .badContainer, .badDatabase,
-             .missingEntitlement, .incompatibleVersion, .internalError, .serverRejectedRequest:
+             .missingEntitlement, .incompatibleVersion, .internalError, .serverRejectedRequest,
+             .serverRecordChanged, .assetFileNotFound, .assetFileModified, .constraintViolation,
+             .referenceViolation, .partialFailure, .resultsTruncated, .changeTokenExpired, .alreadyShared,
+             .tooManyParticipants, .participantMayNeedVerification, .participantAlreadyInvited,
+             .assetNotAvailable:
             logger.fault("Permanent delete failure for \(recordID.recordName) (\(String(describing: error.code))), giving up")
             syncState.report(.fromCloudKit(error))
 

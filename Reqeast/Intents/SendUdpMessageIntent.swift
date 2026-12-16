@@ -5,11 +5,12 @@
 
 import AppIntents
 import Foundation
+import ReqeastCoreBindings
 
 struct SendUdpMessageIntent: AppIntent {
-    static var title: LocalizedStringResource = "Send UDP Message"
-    static var description = IntentDescription("Send a UDP datagram from Reqeast and return the response.")
-    static var openAppWhenRun: Bool = false
+    static let title: LocalizedStringResource = "Send UDP Message"
+    static let description = IntentDescription("Send a UDP datagram from Reqeast and return the response.")
+    static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Project")
     var project: ProjectEntity

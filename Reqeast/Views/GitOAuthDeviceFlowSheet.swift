@@ -54,7 +54,7 @@ struct GitOAuthDeviceFlowSheet: View {
                 .navigationTitle("Sign in to GitHub")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { cancel() }
+                        Button(role: .cancel) { cancel() }
                     }
                 }
         }

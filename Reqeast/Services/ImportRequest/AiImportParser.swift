@@ -64,7 +64,7 @@ enum AiImportParser {
             If a field is not present, use an empty string.
             """)
 
-        let options = GenerationOptions(sampling: .greedy)
+        let options = GenerationOptions(samplingMode: .greedy)
 
         let response = try await session.respond(
             to: input,

@@ -30,7 +30,7 @@ nonisolated private func mockOKResponse(for request: URLRequest, body: Data = Da
     return (response, body)
 }
 
-private final class MockURLProtocol: URLProtocol, @unchecked Sendable {
+private nonisolated final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
 
     override class func canInit(with request: URLRequest) -> Bool { true }

@@ -15,10 +15,15 @@ struct SpecStatusToolbarBadge: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .foregroundStyle(highlightsStaleState ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
+            // Title plus symbol: toolbars show the symbol, the overflow menu shows both, and the
+            // item can join the vertical bar on iPhone Duo.
+            Label {
+                Text(label)
+            } icon: {
+                Image(systemName: systemImage)
+                    .foregroundStyle(highlightsStaleState ? AnyShapeStyle(.orange) : AnyShapeStyle(.primary))
+            }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
         .accessibilityValue(accessibilityState)
         .accessibilityIdentifier(SpecSyncAccessibility.toolbarBadge)

@@ -5,13 +5,14 @@
 
 import AppIntents
 import Foundation
+import ReqeastCoreBindings
 
 struct SendSseRequestIntent: AppIntent {
-    static var title: LocalizedStringResource = "Listen to SSE Stream"
-    static var description = IntentDescription(
+    static let title: LocalizedStringResource = "Listen to SSE Stream"
+    static let description = IntentDescription(
         "Connect to a Server-Sent Events stream from Reqeast and return the first event."
     )
-    static var openAppWhenRun: Bool = false
+    static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Project")
     var project: ProjectEntity

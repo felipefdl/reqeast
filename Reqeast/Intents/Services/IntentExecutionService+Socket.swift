@@ -4,10 +4,19 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 // MARK: - TCP
 
 extension IntentExecutionService {
+
+    /// `port` as the core's `UInt16`; a port outside 1...65535 fails the intent with the range error.
+    static func validatedPort(_ port: Int) throws -> UInt16 {
+        guard let value = SocketPort.validated(port) else {
+            throw IntentExecutionError.executionFailed(SocketPort.outOfRangeError(port).message)
+        }
+        return value
+    }
 
     static func executeTcp(
         request: Request,
@@ -28,7 +37,7 @@ extension IntentExecutionService {
         let client = try TcpClient()
         let config = TcpConfig(
             host: host,
-            port: UInt16(data.port),
+            port: try validatedPort(data.port),
             useTls: data.useTls,
             allowInsecureTls: data.allowInsecureTls,
             timeoutSecs: UInt32(timeout)
@@ -74,8 +83,8 @@ extension IntentExecutionService {
         let client = try UdpClient()
         let config = UdpConfig(
             host: host,
-            port: UInt16(data.port),
-            bindPort: data.bindPort.map { UInt16($0) },
+            port: try validatedPort(data.port),
+            bindPort: try data.bindPort.map(validatedPort),
             timeoutSecs: UInt32(timeout)
         )
 

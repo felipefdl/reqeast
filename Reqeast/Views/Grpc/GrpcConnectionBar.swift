@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct GrpcConnectionBar: View, RequestDataBindable {
@@ -27,7 +28,7 @@ struct GrpcConnectionBar: View, RequestDataBindable {
     }
     private var isDisabled: Bool { isSending || isStreamSessionActive }
 
-    func readData() -> GrpcRequestData {
+    func readData(from request: Request) -> GrpcRequestData {
         request.grpcData ?? GrpcRequestData()
     }
 

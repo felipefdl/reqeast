@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 struct StoredTimingBreakdown: Codable, Hashable {
     var dnsLookupMs: Double

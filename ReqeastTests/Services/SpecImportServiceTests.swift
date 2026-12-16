@@ -4,10 +4,11 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 
-@Suite("SpecImportService", .serialized)
+@Suite("SpecImportService", .serialized, .processWideOverrides)
 struct SpecImportServiceTests {
 
     static let fixturesDirectory: URL = {
@@ -24,7 +25,7 @@ struct SpecImportServiceTests {
     // MARK: - Preview
 
     @Test func previewParsesAndMapsWithoutStoreMutation() async throws {
-        let store = await ProjectStore.mock()
+        let store = ProjectStore.mock()
         let bytes = try fixtureBytes(named: "petstore-3.1", preferJSON: false)
 
         let preview = try await SpecImportService.preview(
@@ -44,8 +45,8 @@ struct SpecImportServiceTests {
         #expect(preview.source == .file)
         #expect(preview.mapped.project.specLink == nil)
 
-        await #expect(store.projects.isEmpty)
-        await #expect(store.requests.isEmpty)
+        #expect(store.projects.isEmpty)
+        #expect(store.requests.isEmpty)
     }
 
     @Test func previewDetectsPostmanCollectionFormat() async throws {
@@ -483,7 +484,7 @@ struct SpecImportServiceTests {
 
     // MARK: - Real-world fixtures
 
-    struct RealWorldFixture: Sendable {
+    nonisolated struct RealWorldFixture: Sendable {
         let name: String
         let title: String
         let sourceURL: String
@@ -508,7 +509,7 @@ struct SpecImportServiceTests {
         }
     }
 
-    static let realWorldFixtures: [RealWorldFixture] = [
+    nonisolated static let realWorldFixtures: [RealWorldFixture] = [
         RealWorldFixture(
             name: "1global-connect-api",
             title: "1GLOBAL Connect API",

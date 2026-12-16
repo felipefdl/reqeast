@@ -85,6 +85,8 @@ SpecImportService.specsRootDirectoryOverride = tempRoot
 defer { SpecImportService.specsRootDirectoryOverride = nil; try? FileManager.default.removeItem(at: tempRoot) }
 ```
 
+Suites that set `specsRootDirectoryOverride` or swap `SafeFetchService.shared` add the `.processWideOverrides` trait (`Services/ProcessWideOverrideIsolation.swift`): `.serialized` orders tests within a suite only, and parallel suites otherwise see each other's root or fetch service across an `await`.
+
 ## No Real Network
 
 - **In-memory fixtures** (`ReqeastTests/Fixtures/`)

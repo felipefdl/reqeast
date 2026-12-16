@@ -5,8 +5,9 @@
 
 import Foundation
 import os
+import ReqeastCoreBindings
 
-private let logger = Logger(subsystem: "app.reqeast", category: "HttpService")
+nonisolated private let logger = Logger(subsystem: "app.reqeast", category: "HttpService")
 
 final class HttpService: Sendable {
     nonisolated static let shared = HttpService()

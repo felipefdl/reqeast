@@ -18,7 +18,7 @@ struct TcpRequestFullView: View, RequestDataBindable {
 
     private var tcpData: TcpRequestData { readData() }
 
-    func readData() -> TcpRequestData {
+    func readData(from request: Request) -> TcpRequestData {
         request.tcpData ?? TcpRequestData()
     }
 
@@ -59,7 +59,13 @@ struct TcpRequestFullView: View, RequestDataBindable {
             } else {
                 let env = store.activeEnvironment(for: request.projectId)
                 let host = EnvironmentVariableService.substitute(tcpData.host, environment: env)
-                sessionStore.connect(host: host, port: tcpData.port, useTls: tcpData.useTls)
+                sessionStore.connect(
+                    host: host,
+                    port: tcpData.port,
+                    useTls: tcpData.useTls,
+                    allowInsecureTls: tcpData.allowInsecureTls,
+                    timeoutSecs: UInt32(clamping: tcpData.timeoutSeconds)
+                )
             }
         })
         .focusedSceneValue(\.cancelOrDisconnect, (sessionStore.isConnected || sessionStore.isConnecting) ? { sessionStore.disconnect() } : nil)
@@ -133,6 +139,8 @@ struct TcpRequestFullView: View, RequestDataBindable {
                 host: host,
                 port: tcpData.port,
                 useTls: tcpData.useTls,
+                allowInsecureTls: tcpData.allowInsecureTls,
+                timeoutSecs: UInt32(clamping: tcpData.timeoutSeconds),
                 data: data,
                 encoding: tcpData.encoding,
                 keepConnected: tcpData.keepConnected

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 @testable import Reqeast
 
@@ -54,14 +55,17 @@ struct GitOAuthServiceTests {
     }
 
     @Test func pollForAccessTokenReturnsToken() async throws {
-        var pollCount = 0
+        let pollCount = Mutex(0)
         let service = makeService { request in
             #expect(request.url?.absoluteString == "https://github.com/login/oauth/access_token")
             let body = String(data: request.httpBody ?? Data(), encoding: .utf8)
             #expect(body?.contains("grant_type=urn:ietf:params:oauth:grant-type:device_code") == true)
             #expect(body?.contains("device_code=device-123") == true)
 
-            pollCount += 1
+            let attempt = pollCount.withLock { count in
+                count += 1
+                return count
+            }
             let response = HTTPURLResponse(
                 url: request.url!,
                 statusCode: 200,
@@ -70,7 +74,7 @@ struct GitOAuthServiceTests {
             )!
 
             let payload: String
-            if pollCount == 1 {
+            if attempt == 1 {
                 payload = #"{"error":"authorization_pending"}"#
             } else {
                 payload = #"{"access_token":"gho_test_token","token_type":"bearer","scope":"repo"}"#
@@ -90,7 +94,7 @@ struct GitOAuthServiceTests {
 
         let token = try await service.pollForAccessToken(session: session)
         #expect(token == "gho_test_token")
-        #expect(pollCount == 2)
+        #expect(pollCount.withLock { $0 } == 2)
     }
 
     @Test func pollForAccessTokenHandlesExpiredToken() async throws {

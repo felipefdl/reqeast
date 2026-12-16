@@ -16,6 +16,7 @@ use roas::v3_0::server::{Server, ServerVariable};
 use roas::v3_0::spec::Spec as V3Spec;
 use serde_json::Value;
 
+use crate::error::full_error_chain;
 use crate::spec_import::bundle::{BundleContext, rewrite_refs_in_value};
 use crate::spec_import::fingerprint::{bundle_and_canonicalize_with_bundle, hash_bytes, validate_refs_with_bundle};
 use crate::spec_import::sanitize::{sanitize_openapi_value, sanitize_openapi_value_for_v30};
@@ -82,7 +83,7 @@ fn parse_typed_spec(value: &Value) -> Result<V3Spec, SpecImportError> {
 
   if sanitized.get("swagger").is_some() {
     let v2: V2Spec = serde_json::from_value(sanitized).map_err(|err| SpecImportError::ParseError(err.to_string()))?;
-    return Ok(v2.into());
+    return V3Spec::try_from(v2).map_err(|err| SpecImportError::ParseError(full_error_chain(&err).join(": ")));
   }
 
   let version = sanitized

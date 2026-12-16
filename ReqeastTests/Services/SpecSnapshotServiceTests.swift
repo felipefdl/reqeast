@@ -4,10 +4,11 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 
-@Suite("SpecSnapshotService", .serialized)
+@Suite("SpecSnapshotService", .serialized, .processWideOverrides)
 struct SpecSnapshotServiceTests {
 
     // MARK: - Model round-trip
@@ -603,7 +604,7 @@ nonisolated private func mockOKResponse(for request: URLRequest, body: Data) -> 
     return (response, body)
 }
 
-private final class SpecSnapshotMockURLProtocol: URLProtocol, @unchecked Sendable {
+private nonisolated final class SpecSnapshotMockURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
 
     override class func canInit(with request: URLRequest) -> Bool { true }

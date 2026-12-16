@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 extension SpecImportService {
 
@@ -100,7 +101,7 @@ extension SpecImportService {
         let bindingsBySourceKey = Dictionary(uniqueKeysWithValues: environmentBindings.map { ($0.sourceKey, $0) })
         var folders: [RequestFolder] = []
         var requests: [Request] = []
-        var warnings = items.flatMap(\.warnings)
+        let warnings = items.flatMap(\.warnings)
         var folderIdByPrefixedName: [String: UUID] = [:]
         var environmentVariables: [EnvironmentVariable] = []
 

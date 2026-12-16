@@ -1,10 +1,10 @@
 # Phase 1 CI: Rust core + reqeast-mcp (no Xcode / Swift; needs Xcode 26.4+ runners later).
 #
-# Action majors (checked 2026-07-23 against GitHub releases / maintainer READMEs):
+# Action majors (checked 2026-12-15 against GitHub releases / maintainer READMEs):
 #   actions/checkout@v7          (latest: v7.0.1)
-#   actions/setup-node@v7        (latest: v7.0.0)
-#   dtolnay/rust-toolchain@stable  (maintainer example uses checkout@v7)
-#   Swatinem/rust-cache@v2       (latest: v2.9.1)
+#   actions/setup-node@v7        (latest: v7.2.0)
+#   dtolnay/rust-toolchain       (pinned to the crate MSRV below)
+#   Swatinem/rust-cache@v2       (latest: v2.9.3)
 
 name: CI
 
@@ -36,10 +36,10 @@ jobs:
       - name: Install protobuf compiler
         run: sudo apt-get update && sudo apt-get install -y protobuf-compiler
 
-      # Pin to crate MSRV (Cargo.toml rust-version = "1.88"). Avoids newer clippy
-      # lints (e.g. collapsible_if on 1.97) failing CI while local toolchains drift.
+      # Pinned to the crate MSRV (Cargo.toml rust-version = "1.100") so CI lints and tests
+      # with the same toolchain the crate declares.
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@1.88.0
+        uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: rustfmt, clippy
 
@@ -68,11 +68,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # package.json engines: node >= 18. Use current Node 22 LTS.
+      # package.json engines: node >= 26. Use current Node 26 LTS.
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "26"
           cache: npm
           cache-dependency-path: reqeast-mcp/package-lock.json
 

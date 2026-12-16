@@ -4,13 +4,14 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
-enum SpecExportKind: Hashable {
+nonisolated enum SpecExportKind: Hashable {
     case openapi
     case postman
 }
 
-enum SpecExportOpenApiFormat: String, CaseIterable, Hashable {
+nonisolated enum SpecExportOpenApiFormat: String, CaseIterable, Hashable {
     case yaml
     case json
 
@@ -29,7 +30,7 @@ enum SpecExportOpenApiFormat: String, CaseIterable, Hashable {
     }
 }
 
-struct SpecExportOptions: Equatable, Hashable {
+nonisolated struct SpecExportOptions: Equatable, Hashable {
     var openApiFormat: SpecExportOpenApiFormat = .yaml
     var includeEnvironments: Bool = true
     var includeDeprecatedAndStale: Bool = true

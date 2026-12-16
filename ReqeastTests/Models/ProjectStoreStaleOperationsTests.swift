@@ -26,7 +26,7 @@ struct ProjectStoreStaleOperationsTests {
         let projectId = UUID()
         var staleA = Request(projectId: projectId, name: "A")
         var staleB = Request(projectId: projectId, name: "B")
-        var fresh = Request(projectId: projectId, name: "C")
+        let fresh = Request(projectId: projectId, name: "C")
         staleA.isSpecStale = true
         staleB.isSpecStale = true
         store.requests.append(contentsOf: [staleA, staleB, fresh])

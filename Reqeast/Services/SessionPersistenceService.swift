@@ -6,7 +6,7 @@
 import Foundation
 import os
 
-private let logger = Logger(subsystem: "app.reqeast", category: "SessionPersistence")
+nonisolated private let logger = Logger(subsystem: "app.reqeast", category: "SessionPersistence")
 
 @MainActor
 final class SessionPersistenceService {

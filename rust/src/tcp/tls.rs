@@ -26,7 +26,7 @@ pub(crate) async fn upgrade_to_tls(
   })?;
 
   connector.connect(domain, stream).await.map_err(|e| TcpEvent::Error {
-    error: format!("TLS handshake failed: {e}"),
+    error: format!("TLS handshake failed: {}", crate::error::error_chain_text(&e)),
   })
 }
 

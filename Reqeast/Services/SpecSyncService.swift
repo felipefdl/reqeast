@@ -5,6 +5,7 @@
 
 import Foundation
 import os
+import ReqeastCoreBindings
 
 private let syncLogger = Logger(subsystem: "app.reqeast", category: "SpecSync")
 

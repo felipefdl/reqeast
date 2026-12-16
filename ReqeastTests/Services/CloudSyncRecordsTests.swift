@@ -5,10 +5,11 @@
 
 import CloudKit
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 
-@Suite("CloudSyncRecords", .serialized)
+@Suite("CloudSyncRecords", .serialized, .processWideOverrides)
 struct CloudSyncRecordsTests {
 
     // MARK: - parseRecordName
@@ -744,7 +745,7 @@ private struct CloudSyncMockHostResolver: HostResolving {
     }
 }
 
-private final class CloudSyncMockURLProtocol: URLProtocol, @unchecked Sendable {
+private nonisolated final class CloudSyncMockURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
 
     override class func canInit(with request: URLRequest) -> Bool { true }

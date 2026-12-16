@@ -4,8 +4,9 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
-class TcpEventBridge: TcpEventHandler {
+nonisolated final class TcpEventBridge: TcpEventHandler {
     private let store: TcpSessionStore
 
     init(store: TcpSessionStore) {
@@ -14,7 +15,7 @@ class TcpEventBridge: TcpEventHandler {
 
     func onEvent(event: TcpEvent) {
         Task { @MainActor in
-            self.store.handleEvent(event)
+            self.store.handleEvent(event, from: self)
         }
     }
 }
@@ -30,19 +31,30 @@ class TcpSessionStore {
     var unreadCount: Int = 0
 
     private var client: TcpClient?
+    /// The bridge of the session in progress. Events from an earlier one (the user disconnected or
+    /// reconnected before they arrived) are dropped.
+    private var bridge: TcpEventBridge?
     private var onConnectedContinuation: CheckedContinuation<Bool, Never>?
 
     func markRead() {
         unreadCount = 0
     }
 
-    func connect(host: String, port: Int, useTls: Bool) {
+    func connect(host: String, port: Int, useTls: Bool, allowInsecureTls: Bool, timeoutSecs: UInt32) {
         guard !isConnecting && !isConnected else { return }
+
+        guard let portNumber = SocketPort.validated(port) else {
+            let portError = SocketPort.outOfRangeError(port)
+            error = portError
+            messages.append(.system(String(localized: "Connection failed: \(portError.message)")))
+            return
+        }
 
         isConnecting = true
         error = nil
         let label = useTls ? "TLS" : "TCP"
-        messages.append(.system(String(localized: "Connecting to \(host):\(port) (\(label))...")))
+        let endpoint = "\(host):\(port)"
+        messages.append(.system(String(localized: "Connecting to \(endpoint) (\(label))...")))
 
 
         do {
@@ -51,16 +63,18 @@ class TcpSessionStore {
 
             let config = TcpConfig(
                 host: host,
-                port: UInt16(port),
+                port: portNumber,
                 useTls: useTls,
-                allowInsecureTls: false,
-                timeoutSecs: 30
+                allowInsecureTls: allowInsecureTls,
+                timeoutSecs: timeoutSecs
             )
 
             let bridge = TcpEventBridge(store: self)
+            self.bridge = bridge
             try tcpClient.connect(config: config, handler: bridge)
         } catch {
             isConnecting = false
+            bridge = nil
             let reqError = RequestError.from(error)
             messages.append(.system(String(localized: "Connection failed: \(reqError.message)")))
             self.error = reqError
@@ -87,13 +101,32 @@ class TcpSessionStore {
         }
     }
 
-    func sendOneShot(host: String, port: Int, useTls: Bool, data: Data, encoding: DataEncoding, keepConnected: Bool) {
+    func sendOneShot(
+        host: String,
+        port: Int,
+        useTls: Bool,
+        allowInsecureTls: Bool,
+        timeoutSecs: UInt32,
+        data: Data,
+        encoding: DataEncoding,
+        keepConnected: Bool
+    ) {
         guard !isConnecting && !isConnected && !isSendingOneShot else { return }
 
         isSendingOneShot = true
 
         Task {
-            connect(host: host, port: port, useTls: useTls)
+            connect(
+                host: host,
+                port: port,
+                useTls: useTls,
+                allowInsecureTls: allowInsecureTls,
+                timeoutSecs: timeoutSecs
+            )
+            guard isConnecting else {
+                isSendingOneShot = false
+                return
+            }
 
             let connected = await withCheckedContinuation { continuation in
                 self.onConnectedContinuation = continuation
@@ -120,10 +153,12 @@ class TcpSessionStore {
             try? client.disconnect()
         }
         client = nil
+        bridge = nil
         isConnected = false
         isConnecting = false
         messages.append(.system(String(localized: "Disconnected")))
-
+        onConnectedContinuation?.resume(returning: false)
+        onConnectedContinuation = nil
     }
 
     func clear() {
@@ -131,6 +166,11 @@ class TcpSessionStore {
     }
 
     // MARK: - Event Handling
+
+    func handleEvent(_ event: TcpEvent, from source: TcpEventBridge) {
+        guard source === bridge else { return }
+        handleEvent(event)
+    }
 
     func handleEvent(_ event: TcpEvent) {
         switch event {
@@ -152,6 +192,7 @@ class TcpSessionStore {
             isConnected = false
             isConnecting = false
             client = nil
+            bridge = nil
             messages.append(.system(String(localized: "Disconnected: \(reason)")))
 
             onConnectedContinuation?.resume(returning: false)
@@ -161,6 +202,7 @@ class TcpSessionStore {
             isConnected = false
             isConnecting = false
             client = nil
+            bridge = nil
             error = RequestError.from(message: errorMsg, kind: .connectionFailed)
             messages.append(.system(String(localized: "Error: \(errorMsg)")))
 

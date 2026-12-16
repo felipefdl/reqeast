@@ -4,10 +4,11 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 
-@Suite("SpecSyncService", .serialized)
+@Suite("SpecSyncService", .serialized, .processWideOverrides)
 struct SpecSyncServiceTests {
 
     // MARK: - AC6: Rule A preserves user-owned fields
@@ -135,7 +136,7 @@ struct SpecSyncServiceTests {
             identityChanged: []
         )
 
-        try SpecSyncService.applyRuleA(
+        _ = try SpecSyncService.applyRuleA(
             diff: diff,
             selections: SpecSyncSelections(modifiedRequestIDs: [requestId.uuidString]),
             projectId: projectId,
@@ -248,7 +249,7 @@ struct SpecSyncServiceTests {
             identityChanged: []
         )
 
-        try SpecSyncService.applyRuleA(
+        _ = try SpecSyncService.applyRuleA(
             diff: diff,
             selections: SpecSyncSelections(modifiedRequestIDs: [requestId.uuidString]),
             projectId: projectId,
@@ -307,7 +308,7 @@ struct SpecSyncServiceTests {
             identityChanged: []
         )
 
-        try SpecSyncService.applyRuleA(
+        _ = try SpecSyncService.applyRuleA(
             diff: diff,
             selections: SpecSyncSelections(removedRequestIDs: [requestId.uuidString]),
             projectId: projectId,
@@ -393,7 +394,7 @@ struct SpecSyncServiceTests {
             ]
         )
 
-        try SpecSyncService.applyRuleA(
+        _ = try SpecSyncService.applyRuleA(
             diff: diff,
             selections: SpecSyncSelections(identityChangedRequestIDs: [requestId.uuidString]),
             projectId: projectId,
@@ -483,7 +484,7 @@ struct SpecSyncServiceTests {
             identityChanged: []
         )
 
-        try SpecSyncService.applyRuleA(
+        _ = try SpecSyncService.applyRuleA(
             diff: diff,
             selections: SpecSyncSelections(addedPrimaryKeys: ["createPet"]),
             projectId: projectId,
@@ -569,7 +570,7 @@ struct SpecSyncServiceTests {
             identityChanged: []
         )
 
-        try SpecSyncService.applyRuleA(
+        _ = try SpecSyncService.applyRuleA(
             diff: diff,
             selections: SpecSyncSelections(modifiedRequestIDs: [requestId.uuidString]),
             projectId: projectId,
@@ -1144,7 +1145,7 @@ nonisolated private func mockOKResponse(for request: URLRequest, body: Data) -> 
     return (response, body)
 }
 
-private final class SpecSyncMockURLProtocol: URLProtocol, @unchecked Sendable {
+private nonisolated final class SpecSyncMockURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
 
     override class func canInit(with request: URLRequest) -> Bool { true }

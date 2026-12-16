@@ -98,9 +98,9 @@ private final class MainThreadHangMonitor: @unchecked Sendable {
 /// main-thread hang probes (~155 ms false positives vs 100 ms SLO). Enable via
 /// `just test-spec-perf`, which compiles with `RUN_SPEC_PERF`.
 #if RUN_SPEC_PERF
-private let shouldRunSpecImportPerformanceGate = true
+nonisolated private let shouldRunSpecImportPerformanceGate = true
 #else
-private let shouldRunSpecImportPerformanceGate = false
+nonisolated private let shouldRunSpecImportPerformanceGate = false
 #endif
 
 @Suite("SpecImportPerformance", .serialized, .enabled(if: shouldRunSpecImportPerformanceGate))

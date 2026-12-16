@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 struct SpecImportEnvironmentBinding: Equatable, Identifiable {
     /// Stable key for merging user edits across re-preview (absolute source path).

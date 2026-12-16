@@ -94,10 +94,10 @@ struct ExportAllSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Export...") { prepareExport() }
+                    Button("Export...", systemImage: "checkmark", role: .confirm) { prepareExport() }
                 }
             }
             .fileExporter(

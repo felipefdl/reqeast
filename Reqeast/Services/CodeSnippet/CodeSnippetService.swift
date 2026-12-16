@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 enum CodeSnippetTarget: String, CaseIterable, Codable, Identifiable {
     case curl

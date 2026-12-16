@@ -98,8 +98,8 @@ struct ProjectManagerSheets: ViewModifier {
                     )
                     .navigationTitle("Settings")
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showingSettings = false }
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(role: .close) { showingSettings = false }
                         }
                     }
                 }

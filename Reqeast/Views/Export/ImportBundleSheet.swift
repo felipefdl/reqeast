@@ -124,10 +124,10 @@ struct ImportBundleSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Import All") { performImport() }
+                    Button("Import All", systemImage: "checkmark", role: .confirm) { performImport() }
                 }
             }
         }

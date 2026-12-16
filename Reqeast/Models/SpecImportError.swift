@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 enum SpecImportErrorKind: String, Codable, Equatable {
     case invalidSpec

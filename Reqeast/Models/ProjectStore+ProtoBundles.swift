@@ -5,6 +5,7 @@
 
 import Foundation
 import os
+import ReqeastCoreBindings
 
 private let protoBundleStoreLogger = Logger(subsystem: "app.reqeast", category: "ProjectStore.ProtoBundles")
 

@@ -4,13 +4,14 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
-enum JqFilterResult {
+nonisolated enum JqFilterResult {
     case success(String)
     case failure(String)
 }
 
-enum JqFilterService {
+nonisolated enum JqFilterService {
     /// Full filter pipeline: UTF-8 decode, optional deep parse, jq evaluation, optional
     /// unquoting. `@concurrent` because every step is CPU-bound (the jq call is a synchronous
     /// UniFFI function) and multi-MB bodies would freeze the caller's actor. Structured, so

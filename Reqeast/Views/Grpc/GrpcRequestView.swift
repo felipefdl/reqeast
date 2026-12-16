@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct GrpcRequestFullView: View, RequestDataBindable {
@@ -28,7 +29,7 @@ struct GrpcRequestFullView: View, RequestDataBindable {
     var effectiveRpcKind: GrpcRpcKind { resolvedRpcKind(for: grpcData) }
     var isUnary: Bool { effectiveRpcKind == .unary }
 
-    func readData() -> GrpcRequestData {
+    func readData(from request: Request) -> GrpcRequestData {
         request.grpcData ?? GrpcRequestData()
     }
 
@@ -105,7 +106,11 @@ struct GrpcRequestFullView: View, RequestDataBindable {
             )
 
             if needsReflectionDiscovery {
-                reflectionDiscoveryBanner
+                schemaHintBanner("Discover services before sending.", systemImage: "antenna.radiowaves.left.and.right")
+            }
+
+            if needsProtoBundleSelection {
+                schemaHintBanner("Select a proto bundle before sending.", systemImage: "shippingbox")
             }
 
             if isProtoBundleReadOnly {
@@ -225,12 +230,12 @@ struct GrpcRequestFullView: View, RequestDataBindable {
         return "\(request.id.uuidString)-\(grpcData.schemaSource.rawValue)-\(bundleKey)"
     }
 
-    private var reflectionDiscoveryBanner: some View {
+    private func schemaHintBanner(_ text: LocalizedStringKey, systemImage: String) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "antenna.radiowaves.left.and.right")
+            Image(systemName: systemImage)
                 .foregroundStyle(.secondary)
                 .padding(.top, 1)
-            Text("Discover services before sending.")
+            Text(text)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

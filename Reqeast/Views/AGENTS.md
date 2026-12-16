@@ -21,7 +21,7 @@ Reqeast uses a **Retromodern** aesthetic with **Liquid Glass** guidelines. Views
 
 - Use `.glassEffect(.regular.tint(color), in: .capsule)` for badges/tags, not opaque `.background()`.
 - Pair tinted glass badges with `.foregroundStyle(.white)` for contrast (`RequestMethodBadge`).
-- **`SpecStatusToolbarBadge` is icon-only** in the request-list toolbar (`.primaryAction`, grouped before the add-request menu on macOS and iOS). Toolbar space is too tight for text. Use `link`, `doc.text`, or `clock.badge.exclamationmark`; put localized state in `accessibilityLabel` / `accessibilityValue` only.
+- **`SpecStatusToolbarBadge` shows its symbol only** in the request-list toolbar (`.primaryAction`, its own item before the add-request menu on macOS and iOS). It is a `Label` so the overflow menu and Duo vertical bars get its title. Use `link`, `doc.text`, or `clock.badge.exclamationmark`; localized state is the label title plus `accessibilityValue`.
 - Status/info bars: lower tint opacity (~0.3) so glass tint is visible but not overpowering.
 - Avoid custom backgrounds on navigation chrome. Prefer `.glassEffect()` over `.background()` for colored bars.
 
@@ -54,7 +54,7 @@ VStack(spacing: 0)
   footer (Cancel left, action right)
 ```
 
-**iOS/iPadOS** — `NavigationStack` with `.toolbarTitleDisplayMode(.inline)`; Cancel/confirm in toolbar placements (`.cancellationAction`, `.confirmationAction`).
+**iOS/iPadOS** — `NavigationStack` with `.toolbarTitleDisplayMode(.inline)`; Cancel/confirm in toolbar placements (`.cancellationAction`, `.confirmationAction`) as role buttons, never plain text: `Button(role: .close)` to dismiss without losing anything (was Done), `Button(role: .cancel)` to discard, `Button("Export...", systemImage: "checkmark", role: .confirm)` to commit. Roles let the system draw the glass xmark/checkmark and move them into the iPhone Duo vertical bar.
 
 Footer rules: Cancel uses `.keyboardShortcut(.cancelAction)`; primary action uses `.keyboardShortcut(.defaultAction)` and `.buttonStyle(.glassProminent)`.
 
@@ -73,16 +73,16 @@ Pair with `.buttonStyle(.plain)` and accent-backed selection background. Add `ac
 
 ## Layout and Navigation
 
-### NavigationSplitView (macOS / iPad)
+### NavigationSplitView (all platforms)
 
 `ProjectManagerView` is the root shell. It uses a **2-column** `NavigationSplitView` with a **3-level logical hierarchy** (projects → requests → editor):
 
 | Column | Content |
 |--------|---------|
-| Sidebar | `ProjectSidebarView` when no project selected; `RequestListView` when project selected |
+| Sidebar | `ProjectManagerSidebarContent`: `ProjectSidebarView`, then `RequestListView` pushed in a `NavigationStack` on iOS (swapped in place with a "Projects" button on macOS) |
 | Detail | `WelcomeView` / `ProjectWelcomeView` / `RequestEditorView` via `ProjectManagerDetailView` |
 
-Sidebar width: `.navigationSplitViewColumnWidth(min: 200, ideal: 290, max: 400)`.
+Sidebar width: `.navigationSplitViewColumnWidth(min: 200, ideal: 290, max: 400)` on macOS only. iOS keeps the system width so the split can resize its columns around the iPhone Duo fold.
 
 **Never add "No X Selected" placeholder panes.** Views render their full layout immediately. Use contextual empty states (`ContentUnavailableView`, `SidebarEmptyState`) inside the active column, not blank selection placeholders.
 
@@ -93,13 +93,18 @@ Sidebar width: `.navigationSplitViewColumnWidth(min: 200, ideal: 290, max: 400)`
 - After spec import: `ProjectManagerSheets.selectProjectAfterSpecImport` selects project and first HTTP request.
 - Empty project on appear: `RequestListView` opens `ProtocolPickerSheet` automatically.
 
-### iPhone (`isPhone`)
+### Compact width and iPhone Duo
 
-`isPhone` from `Design/PlatformHelpers.swift` gates phone-only layout:
+One `NavigationSplitView` on every iOS size; never branch layout on device idiom or swap it for another container by size class (the editor would lose its `@State`, such as a WebSocket draft). It collapses in compact width (iPhone, Duo outer display, narrow window) and expands on the Duo inner display, keeping selection and editor state across fold/unfold.
 
-- `NavigationStack` with `navigationDestination` for project → request list → editor push.
-- Sidebar back button in request list: `Label("Projects", systemImage: "chevron.backward")`.
-- `ProjectManagerDetailView` returns `Color.clear` for project-without-request (editor is pushed on phone).
+- Three real navigation levels on iOS: the sidebar column holds a `NavigationStack` whose path is derived from `selectedProjectId` (`ProjectManagerSidebarContent`), so projects push requests. Collapsed, the split merges that stack with the detail column: projects, requests, editor, each with the system back button and edge swipe-back. Expanded (iPad, Duo inner display), requests push inside the sidebar beside the editor. Popping sets the selection; never add a custom back button or keep a second copy of the selection.
+- `ProjectManagerView` sets `\.isSplitViewCollapsed` from the window's size class. Columns read it (not their own size class) to decide who owns the empty state (`SidebarEmptyStateOverlay`, sidebar title, add menu).
+- iOS project rows are buttons (`ProjectButtonRow`) that set `selectedProjectId`: a list selection in a collapsed split would push the detail column instead of the request list. Request rows use `List(selection:)` on every platform, which pushes the editor when collapsed.
+- `horizontalSizeClass` means available width, never "is iPhone"; regular width can be an iPhone.
+- Toolbar items: title plus symbol (`Label`), so they can join Duo vertical bars and the overflow menu. Use `keepsVisibleLongest()` / `prefersVerticalBar()` from `Design/PlatformHelpers.swift` and `.visibilityPriority(.low)` behind `#available`; on iOS 27 put extra actions in `ToolbarOverflowMenu`, never a custom "More" menu. Never give a toolbar button its own `.glass` / `.glassProminent` style on iOS: the bar already draws glass, and a styled button draws a second circle that overlaps its neighbor in a grouped vertical bar (`CloudSyncStatusButton` keeps `.glass` on macOS only).
+- Custom splits read the fold with `onHorizontalFoldChange` (`Design/FoldReader.swift`) and keep each pane on one side of it (`HttpRequestFullView` pins its divider to the fold). `ArrangementView` is not used: Apple advises against it inside a `NavigationSplitView`, and it hides the secondary pane on the closed display in landscape.
+- Hide-keyboard button: `keyboardDismissToolbar()` (`Design/KeyboardDismissModifier.swift`) adds it to the navigation toolbar while the software keyboard is up. Never pin controls to the keyboard (`.keyboard` placement floats over content on iOS 26+): short heights (Duo outer display, iPhone landscape) cannot shrink the editor above it, so it covers Send and Bulk Edit.
+- Focused field visible while typing: editors lay out above the keyboard and, on short heights, collapse secondary chrome. `keyboardCramped(_:)` (`Design/KeyboardCrampedReader.swift`) reports keyboard up with less than 300pt left. `WebSocketRequestFullView` then hides its connection bar while the composer is focused. `HttpRequestFullView` respects the keyboard safe area in compact width (one pane shows there with the keyboard up) and, when cramped, hides the URL bar (unless the URL field is focused, `UIStateStore.isUrlFieldFocused`) and the tab picker, so the field's scroll view ends at the keyboard and scrolls it into view. Portrait keeps all chrome.
 
 ### HTTP Request Layout
 
@@ -333,7 +338,9 @@ Views depend on `Reqeast/Design/`:
 | File | Use in Views |
 |------|-------------|
 | `InputModifiers.swift` | `.devTextInput()` |
-| `PlatformHelpers.swift` | `isPhone` |
+| `PlatformHelpers.swift` | `isSplitViewCollapsed`, toolbar visibility/axis helpers |
+| `FoldReader.swift` | `onHorizontalFoldChange` (iPhone Duo fold span) |
+| `KeyboardCrampedReader.swift` | `keyboardCramped(_:)` (keyboard up on a short height) |
 | `BrandTheme.swift` | Brand tint (logo/paywall only), spring animations |
 | `ReqeastEditorTheme.swift` | macOS `SourceEditorView` themes |
 | `AnimationModifiers.swift` | Staggered entrance animations |

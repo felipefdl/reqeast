@@ -5,6 +5,7 @@
 
 import CryptoKit
 import Foundation
+import ReqeastCoreBindings
 
 // MARK: - Options
 

@@ -74,12 +74,12 @@ struct SpecExportReviewSheet: View {
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                        Button(role: .cancel) { dismiss() }
                             .disabled(isExporting)
                             .accessibilityIdentifier(SpecExportAccessibility.cancelButton)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Export...") { confirmExport() }
+                        Button("Export...", systemImage: "checkmark", role: .confirm) { confirmExport() }
                             .disabled(!canExport)
                             .accessibilityIdentifier(SpecExportAccessibility.exportButton)
                     }

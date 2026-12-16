@@ -5,7 +5,7 @@
 
 import Foundation
 
-enum RequestType: String, Codable, CaseIterable, Hashable {
+nonisolated enum RequestType: String, Codable, CaseIterable, Hashable {
     case http
     case tcp
     case udp

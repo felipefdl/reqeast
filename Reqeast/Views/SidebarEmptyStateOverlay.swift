@@ -9,10 +9,11 @@ struct SidebarEmptyStateOverlay: View {
     @Bindable var store: ProjectStore
     var onNewProject: () -> Void
     var onImportSpec: () -> Void
+    @Environment(\.isSplitViewCollapsed) private var isSplitViewCollapsed
 
     var body: some View {
         if !store.hasActiveProjects {
-            if isPhone {
+            if isSplitViewCollapsed {
                 SidebarEmptyState(
                     onNewProject: onNewProject,
                     onImportSpec: onImportSpec

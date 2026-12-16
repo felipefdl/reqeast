@@ -4,8 +4,9 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
-class UdpEventBridge: UdpEventHandler {
+nonisolated final class UdpEventBridge: UdpEventHandler {
     private let store: UdpSessionStore
 
     init(store: UdpSessionStore) {
@@ -39,12 +40,26 @@ class UdpSessionStore {
     func start(host: String, port: Int, bindPort: Int?) {
         guard !isListening else { return }
 
+        guard let portNumber = SocketPort.validated(port) else {
+            failStart(SocketPort.outOfRangeError(port))
+            return
+        }
+        var bindPortNumber: UInt16?
+        if let bindPort {
+            guard let value = SocketPort.validated(bindPort) else {
+                failStart(SocketPort.outOfRangeError(bindPort))
+                return
+            }
+            bindPortNumber = value
+        }
+
         targetHost = host
         targetPort = port
         error = nil
 
         let bindLabel = bindPort.map { " (bind :\($0))" } ?? ""
-        messages.append(.system(String(localized: "Starting UDP to \(host):\(port)\(bindLabel)...")))
+        let endpoint = "\(host):\(port)"
+        messages.append(.system(String(localized: "Starting UDP to \(endpoint)\(bindLabel)...")))
 
 
         do {
@@ -53,22 +68,24 @@ class UdpSessionStore {
 
             let config = UdpConfig(
                 host: host,
-                port: UInt16(port),
-                bindPort: bindPort.map { UInt16($0) },
+                port: portNumber,
+                bindPort: bindPortNumber,
                 timeoutSecs: 30
             )
 
             let bridge = UdpEventBridge(store: self)
             try udpClient.start(config: config, handler: bridge)
             isListening = true
-            messages.append(.system(String(localized: "Ready -- \(host):\(port)")))
+            messages.append(.system(String(localized: "Ready: \(endpoint)")))
 
         } catch {
-            let reqError = RequestError.from(error)
-            messages.append(.system(String(localized: "Failed: \(reqError.message)")))
-            self.error = reqError
-
+            failStart(RequestError.from(error))
         }
+    }
+
+    private func failStart(_ reqError: RequestError) {
+        messages.append(.system(String(localized: "Failed: \(reqError.message)")))
+        error = reqError
     }
 
     func send(data: Data, encoding: DataEncoding) {

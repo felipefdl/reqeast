@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct WebSocketConnectionBar: View, RequestDataBindable {
@@ -19,7 +20,7 @@ struct WebSocketConnectionBar: View, RequestDataBindable {
 
     private var wsData: WebSocketRequestData { readData() }
 
-    func readData() -> WebSocketRequestData {
+    func readData(from request: Request) -> WebSocketRequestData {
         request.webSocketData ?? WebSocketRequestData()
     }
 

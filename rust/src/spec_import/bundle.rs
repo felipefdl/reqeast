@@ -7,6 +7,8 @@ use roas_file_fetcher::FileFetcher;
 use serde_json::Value;
 use url::Url;
 
+use crate::error::full_error_chain;
+use crate::spec_import::limits::MAX_SPEC_BYTES;
 use crate::spec_import::types::SpecImportError;
 
 /// Resolved bundle root and entry document path for multi-file imports.
@@ -15,6 +17,9 @@ pub struct BundleContext {
   pub root: PathBuf,
   pub entry_path: PathBuf,
   pub entry_uri: Url,
+  /// Reads bundle files for both the roas loader and fingerprint bundling: confined to `root`, capped at
+  /// [`MAX_SPEC_BYTES`], JSON or YAML by extension.
+  fetcher: FileFetcher,
 }
 
 /// Rewrite relative `$ref` strings in `value` against `base`, matching roas loader behavior.
@@ -60,16 +65,18 @@ impl BundleContext {
       ))
     })?;
 
+    let fetcher = FileFetcher::new().with_root(&root).with_max_bytes(MAX_SPEC_BYTES);
     Ok(Self {
       root,
       entry_path,
       entry_uri,
+      fetcher,
     })
   }
 
   /// Configure a loader with the bundle entry preloaded and a scoped file fetcher.
   pub fn configure_loader(&self, loader: &mut Loader, value: Value) -> Result<(), SpecImportError> {
-    loader.register_fetcher("file://", BundleFileFetcher::with_yaml(self.root.clone()));
+    loader.register_fetcher("file://", self.fetcher.clone());
     loader
       .preload_resource(self.entry_uri.as_str(), value)
       .map_err(map_loader_error)?;
@@ -78,53 +85,24 @@ impl BundleContext {
 
   /// Validate that a `$ref` target stays inside the bundle root.
   pub fn validate_file_reference(&self, reference: &str) -> Result<(), String> {
-    let resource_uri = resolve_reference_to_file_uri(reference, Some(&self.entry_uri))?;
-    let path = file_uri_to_path(&resource_uri)?;
-    ensure_within_bundle(&self.root, &path)?;
-    Ok(())
+    self.resolve_bundle_file(reference).map(|_| ())
   }
 
   /// Load an external (non-`#/`) document referenced from the bundle entry.
   pub fn load_external_value(&self, reference: &str) -> Result<Value, String> {
+    let resource_uri = self.resolve_bundle_file(reference)?;
+    self
+      .fetcher
+      .clone()
+      .fetch(&resource_uri)
+      .map_err(|err| loader_error_message(&err))
+  }
+
+  fn resolve_bundle_file(&self, reference: &str) -> Result<Url, String> {
     let resource_uri = resolve_reference_to_file_uri(reference, Some(&self.entry_uri))?;
     let path = file_uri_to_path(&resource_uri)?;
     ensure_within_bundle(&self.root, &path)?;
-    let bytes =
-      std::fs::read(&path).map_err(|err| format!("Failed to read bundle file `{}`: {err}", path.display()))?;
-    parse_bundle_body(&resource_uri, &bytes)
-  }
-}
-
-/// Scoped filesystem fetcher that only allows reads inside a bundle root.
-#[derive(Clone, Debug)]
-pub struct BundleFileFetcher {
-  bundle_root: PathBuf,
-  inner: FileFetcher,
-}
-
-impl BundleFileFetcher {
-  /// Construct a YAML-aware file fetcher scoped to `bundle_root`.
-  pub fn with_yaml(bundle_root: PathBuf) -> Self {
-    Self {
-      bundle_root,
-      inner: FileFetcher::new(),
-    }
-  }
-}
-
-impl ResourceFetcher for BundleFileFetcher {
-  fn fetch(&mut self, uri: &Url) -> Result<Value, LoaderError> {
-    if uri.scheme() != "file" {
-      return Err(LoaderError::UnsupportedFetcherUri(uri.as_str().to_string()));
-    }
-
-    let path = file_uri_to_path(uri).map_err(LoaderError::InvalidFileUri)?;
-    ensure_within_bundle(&self.bundle_root, &path).map_err(|message| LoaderError::ReadFile {
-      path: path.clone(),
-      source: std::io::Error::new(std::io::ErrorKind::PermissionDenied, message),
-    })?;
-
-    self.inner.fetch(uri)
+    Ok(resource_uri)
   }
 }
 
@@ -180,20 +158,12 @@ fn ensure_within_bundle(bundle_root: &Path, target: &Path) -> Result<(), String>
   Ok(())
 }
 
-fn parse_bundle_body(uri: &Url, bytes: &[u8]) -> Result<Value, String> {
-  let path = uri.path().to_ascii_lowercase();
-  if path.ends_with(".yaml") || path.ends_with(".yml") {
-    let yaml_value: serde_yaml_ng::Value =
-      serde_yaml_ng::from_slice(bytes).map_err(|err| format!("Invalid YAML in `{}`: {err}", uri.as_str()))?;
-    serde_json::to_value(yaml_value)
-      .map_err(|err| format!("YAML to JSON conversion failed for `{}`: {err}", uri.as_str()))
-  } else {
-    serde_json::from_slice(bytes).map_err(|err| format!("Invalid JSON in `{}`: {err}", uri.as_str()))
-  }
+fn loader_error_message(err: &LoaderError) -> String {
+  full_error_chain(err).join(": ")
 }
 
 fn map_loader_error(err: LoaderError) -> SpecImportError {
-  SpecImportError::InvalidSpec(err.to_string())
+  SpecImportError::InvalidSpec(loader_error_message(&err))
 }
 
 #[cfg(test)]
@@ -210,7 +180,7 @@ mod tests {
   }
 
   #[test]
-  fn bundle_fetcher_allows_file_inside_root() {
+  fn bundle_context_loads_file_inside_root() {
     let root = temp_bundle_dir("allow");
     let child = root.join("components");
     fs::create_dir_all(&child).unwrap();
@@ -219,10 +189,12 @@ mod tests {
       br#"{"components":{"schemas":{"Pet":{"type":"object"}}}}"#,
     )
     .unwrap();
+    fs::write(root.join("openapi.json"), br#"{"openapi":"3.0.0"}"#).unwrap();
 
-    let uri = Url::from_file_path(child.join("pet.json")).unwrap();
-    let mut fetcher = BundleFileFetcher::with_yaml(root.clone());
-    let value = fetcher.fetch(&uri).expect("in-bundle file should load");
+    let ctx = BundleContext::from_entry_path(root.join("openapi.json")).expect("bundle context");
+    let value = ctx
+      .load_external_value("components/pet.json")
+      .expect("in-bundle file should load");
     assert!(value.get("components").is_some());
 
     fs::remove_dir_all(root).ok();
@@ -234,14 +206,37 @@ mod tests {
     let outside = temp_bundle_dir("reject-outside");
     let outside_file = outside.join("outside.json");
     fs::write(&outside_file, br#"{"ok":true}"#).unwrap();
+    fs::write(root.join("openapi.json"), br#"{"openapi":"3.0.0"}"#).unwrap();
 
+    let ctx = BundleContext::from_entry_path(root.join("openapi.json")).expect("bundle context");
     let uri = Url::from_file_path(&outside_file).unwrap();
-    let mut fetcher = BundleFileFetcher::with_yaml(root.clone());
-    let err = fetcher.fetch(&uri).expect_err("outside file should be rejected");
+    let err = ctx
+      .fetcher
+      .clone()
+      .fetch(&uri)
+      .expect_err("loader fetcher must reject outside file");
     assert!(matches!(err, LoaderError::ReadFile { .. }));
+    let err = ctx
+      .load_external_value(uri.as_str())
+      .expect_err("bundling must reject outside file");
+    assert!(err.contains("escapes bundle root"), "{err}");
 
     fs::remove_dir_all(root).ok();
     fs::remove_dir_all(outside).ok();
+  }
+
+  #[test]
+  fn bundle_context_rejects_file_over_size_cap() {
+    let root = temp_bundle_dir("too-large");
+    fs::write(root.join("openapi.json"), br#"{"openapi":"3.0.0"}"#).unwrap();
+    let large = fs::File::create(root.join("large.json")).unwrap();
+    large.set_len(MAX_SPEC_BYTES as u64 + 1).unwrap();
+
+    let ctx = BundleContext::from_entry_path(root.join("openapi.json")).expect("bundle context");
+    let err = ctx.load_external_value("large.json").expect_err("oversized file");
+    assert!(err.contains("maximum size limit"), "{err}");
+
+    fs::remove_dir_all(root).ok();
   }
 
   #[test]

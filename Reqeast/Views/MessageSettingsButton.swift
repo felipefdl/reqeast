@@ -54,8 +54,8 @@ struct MessageSettingsButton: View {
             }
             .navigationTitle("Settings")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showingPopover = false }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { showingPopover = false }
                 }
             }
         }

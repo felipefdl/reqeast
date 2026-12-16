@@ -46,6 +46,13 @@ fileprivate extension ForeignBytes {
             data: rawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
         )
     }
+
+    init(mutableRawBufferPointer: UnsafeMutableRawBufferPointer) {
+        self.init(
+            len: Int32(mutableRawBufferPointer.count),
+            data: mutableRawBufferPointer.baseAddress?.assumingMemoryBound(to: UInt8.self)
+        )
+    }
 }
 
 // Converter for `&[u8]` / `[ByRef] bytes` arguments.
@@ -84,6 +91,21 @@ fileprivate enum FfiConverterByRefBytes: FfiConverter {
 
     static func write(_ value: Data, into buf: inout [UInt8]) {
         fatalError("ByRef bytes cannot be written to a buffer: zero-copy &[u8] is only supported in argument position, not nested in records/options/etc.")
+    }
+}
+
+// Converter for `&mut [u8]` / `[ByMutRef] bytes` arguments.
+//
+// Zero-copy and foreign -> Rust only, like `FfiConverterByRefBytes`, but the
+// buffer is writable: Rust's writes through the pointer land directly in the
+// caller's `Data`. The scope-bound `lower(_:_body:)` takes the `Data` `inout`
+// and runs the full FFI call inside `withUnsafeMutableBytes`, whose pointer is
+// only valid for the closure's duration.
+fileprivate enum FfiConverterByMutRefBytes {
+    static func lower<R>(_ value: inout Data, _ body: (ForeignBytes) throws -> R) rethrows -> R {
+        return try value.withUnsafeMutableBytes { rawBuf in
+            try body(ForeignBytes(mutableRawBufferPointer: rawBuf))
+        }
     }
 }
 
@@ -791,7 +813,7 @@ public func FfiConverterTypeGrpcClient_lift(_ handle: UInt64) throws -> GrpcClie
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcClient_lower(_ value: GrpcClient) -> UInt64 {
+@Sendable public func FfiConverterTypeGrpcClient_lower(_ value: GrpcClient) -> UInt64 {
     return FfiConverterTypeGrpcClient.lower(value)
 }
 
@@ -917,7 +939,7 @@ public func FfiConverterTypeHttpClient_lift(_ handle: UInt64) throws -> HttpClie
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpClient_lower(_ value: HttpClient) -> UInt64 {
+@Sendable public func FfiConverterTypeHttpClient_lower(_ value: HttpClient) -> UInt64 {
     return FfiConverterTypeHttpClient.lower(value)
 }
 
@@ -1053,7 +1075,7 @@ public func FfiConverterTypeSseClient_lift(_ handle: UInt64) throws -> SseClient
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSseClient_lower(_ value: SseClient) -> UInt64 {
+@Sendable public func FfiConverterTypeSseClient_lower(_ value: SseClient) -> UInt64 {
     return FfiConverterTypeSseClient.lower(value)
 }
 
@@ -1200,7 +1222,7 @@ public func FfiConverterTypeTcpClient_lift(_ handle: UInt64) throws -> TcpClient
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTcpClient_lower(_ value: TcpClient) -> UInt64 {
+@Sendable public func FfiConverterTypeTcpClient_lower(_ value: TcpClient) -> UInt64 {
     return FfiConverterTypeTcpClient.lower(value)
 }
 
@@ -1347,7 +1369,7 @@ public func FfiConverterTypeUdpClient_lift(_ handle: UInt64) throws -> UdpClient
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUdpClient_lower(_ value: UdpClient) -> UInt64 {
+@Sendable public func FfiConverterTypeUdpClient_lower(_ value: UdpClient) -> UInt64 {
     return FfiConverterTypeUdpClient.lower(value)
 }
 
@@ -1516,7 +1538,7 @@ public func FfiConverterTypeWsClient_lift(_ handle: UInt64) throws -> WsClient {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWsClient_lower(_ value: WsClient) -> UInt64 {
+@Sendable public func FfiConverterTypeWsClient_lower(_ value: WsClient) -> UInt64 {
     return FfiConverterTypeWsClient.lower(value)
 }
 
@@ -1580,7 +1602,7 @@ public func FfiConverterTypeCompiledProtoBundle_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeCompiledProtoBundle_lower(_ value: CompiledProtoBundle) -> RustBuffer {
+@Sendable public func FfiConverterTypeCompiledProtoBundle_lower(_ value: CompiledProtoBundle) -> RustBuffer {
     return FfiConverterTypeCompiledProtoBundle.lower(value)
 }
 
@@ -1628,7 +1650,7 @@ public func FfiConverterTypeDiffOptions_lift(_ buf: RustBuffer) throws -> DiffOp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeDiffOptions_lower(_ value: DiffOptions) -> RustBuffer {
+@Sendable public func FfiConverterTypeDiffOptions_lower(_ value: DiffOptions) -> RustBuffer {
     return FfiConverterTypeDiffOptions.lower(value)
 }
 
@@ -1686,7 +1708,7 @@ public func FfiConverterTypeExportEnvironment_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportEnvironment_lower(_ value: ExportEnvironment) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportEnvironment_lower(_ value: ExportEnvironment) -> RustBuffer {
     return FfiConverterTypeExportEnvironment.lower(value)
 }
 
@@ -1748,7 +1770,7 @@ public func FfiConverterTypeExportFolder_lift(_ buf: RustBuffer) throws -> Expor
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportFolder_lower(_ value: ExportFolder) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportFolder_lower(_ value: ExportFolder) -> RustBuffer {
     return FfiConverterTypeExportFolder.lower(value)
 }
 
@@ -1818,7 +1840,7 @@ public func FfiConverterTypeExportFormDataEntry_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportFormDataEntry_lower(_ value: ExportFormDataEntry) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportFormDataEntry_lower(_ value: ExportFormDataEntry) -> RustBuffer {
     return FfiConverterTypeExportFormDataEntry.lower(value)
 }
 
@@ -1935,7 +1957,7 @@ public func FfiConverterTypeExportHttpRequestData_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportHttpRequestData_lower(_ value: ExportHttpRequestData) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportHttpRequestData_lower(_ value: ExportHttpRequestData) -> RustBuffer {
     return FfiConverterTypeExportHttpRequestData.lower(value)
 }
 
@@ -1993,7 +2015,7 @@ public func FfiConverterTypeExportKeyValue_lift(_ buf: RustBuffer) throws -> Exp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportKeyValue_lower(_ value: ExportKeyValue) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportKeyValue_lower(_ value: ExportKeyValue) -> RustBuffer {
     return FfiConverterTypeExportKeyValue.lower(value)
 }
 
@@ -2047,7 +2069,7 @@ public func FfiConverterTypeExportOpenApiOptions_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportOpenApiOptions_lower(_ value: ExportOpenApiOptions) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportOpenApiOptions_lower(_ value: ExportOpenApiOptions) -> RustBuffer {
     return FfiConverterTypeExportOpenApiOptions.lower(value)
 }
 
@@ -2131,7 +2153,7 @@ public func FfiConverterTypeExportOperation_lift(_ buf: RustBuffer) throws -> Ex
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportOperation_lower(_ value: ExportOperation) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportOperation_lower(_ value: ExportOperation) -> RustBuffer {
     return FfiConverterTypeExportOperation.lower(value)
 }
 
@@ -2185,7 +2207,7 @@ public func FfiConverterTypeExportPostmanOptions_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportPostmanOptions_lower(_ value: ExportPostmanOptions) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportPostmanOptions_lower(_ value: ExportPostmanOptions) -> RustBuffer {
     return FfiConverterTypeExportPostmanOptions.lower(value)
 }
 
@@ -2255,7 +2277,7 @@ public func FfiConverterTypeExportProjectInput_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportProjectInput_lower(_ value: ExportProjectInput) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportProjectInput_lower(_ value: ExportProjectInput) -> RustBuffer {
     return FfiConverterTypeExportProjectInput.lower(value)
 }
 
@@ -2337,7 +2359,7 @@ public func FfiConverterTypeGrpcConfig_lift(_ buf: RustBuffer) throws -> GrpcCon
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcConfig_lower(_ value: GrpcConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeGrpcConfig_lower(_ value: GrpcConfig) -> RustBuffer {
     return FfiConverterTypeGrpcConfig.lower(value)
 }
 
@@ -2399,7 +2421,7 @@ public func FfiConverterTypeGrpcMethodInfo_lift(_ buf: RustBuffer) throws -> Grp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcMethodInfo_lower(_ value: GrpcMethodInfo) -> RustBuffer {
+@Sendable public func FfiConverterTypeGrpcMethodInfo_lower(_ value: GrpcMethodInfo) -> RustBuffer {
     return FfiConverterTypeGrpcMethodInfo.lower(value)
 }
 
@@ -2461,7 +2483,7 @@ public func FfiConverterTypeGrpcReflectionConfig_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcReflectionConfig_lower(_ value: GrpcReflectionConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeGrpcReflectionConfig_lower(_ value: GrpcReflectionConfig) -> RustBuffer {
     return FfiConverterTypeGrpcReflectionConfig.lower(value)
 }
 
@@ -2515,7 +2537,7 @@ public func FfiConverterTypeGrpcServiceInfo_lift(_ buf: RustBuffer) throws -> Gr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcServiceInfo_lower(_ value: GrpcServiceInfo) -> RustBuffer {
+@Sendable public func FfiConverterTypeGrpcServiceInfo_lower(_ value: GrpcServiceInfo) -> RustBuffer {
     return FfiConverterTypeGrpcServiceInfo.lower(value)
 }
 
@@ -2585,7 +2607,7 @@ public func FfiConverterTypeGrpcUnaryResponse_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcUnaryResponse_lower(_ value: GrpcUnaryResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeGrpcUnaryResponse_lower(_ value: GrpcUnaryResponse) -> RustBuffer {
     return FfiConverterTypeGrpcUnaryResponse.lower(value)
 }
 
@@ -2643,7 +2665,7 @@ public func FfiConverterTypeHttpCertificateInfo_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpCertificateInfo_lower(_ value: HttpCertificateInfo) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpCertificateInfo_lower(_ value: HttpCertificateInfo) -> RustBuffer {
     return FfiConverterTypeHttpCertificateInfo.lower(value)
 }
 
@@ -2721,7 +2743,7 @@ public func FfiConverterTypeHttpCookie_lift(_ buf: RustBuffer) throws -> HttpCoo
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpCookie_lower(_ value: HttpCookie) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpCookie_lower(_ value: HttpCookie) -> RustBuffer {
     return FfiConverterTypeHttpCookie.lower(value)
 }
 
@@ -2775,7 +2797,7 @@ public func FfiConverterTypeHttpRedirectEntry_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpRedirectEntry_lower(_ value: HttpRedirectEntry) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpRedirectEntry_lower(_ value: HttpRedirectEntry) -> RustBuffer {
     return FfiConverterTypeHttpRedirectEntry.lower(value)
 }
 
@@ -2877,7 +2899,7 @@ public func FfiConverterTypeHttpRequestConfig_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpRequestConfig_lower(_ value: HttpRequestConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpRequestConfig_lower(_ value: HttpRequestConfig) -> RustBuffer {
     return FfiConverterTypeHttpRequestConfig.lower(value)
 }
 
@@ -2979,7 +3001,7 @@ public func FfiConverterTypeHttpResponse_lift(_ buf: RustBuffer) throws -> HttpR
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpResponse_lower(_ value: HttpResponse) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpResponse_lower(_ value: HttpResponse) -> RustBuffer {
     return FfiConverterTypeHttpResponse.lower(value)
 }
 
@@ -3045,7 +3067,7 @@ public func FfiConverterTypeHttpSizeInfo_lift(_ buf: RustBuffer) throws -> HttpS
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpSizeInfo_lower(_ value: HttpSizeInfo) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpSizeInfo_lower(_ value: HttpSizeInfo) -> RustBuffer {
     return FfiConverterTypeHttpSizeInfo.lower(value)
 }
 
@@ -3107,7 +3129,7 @@ public func FfiConverterTypeHttpTimingBreakdown_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpTimingBreakdown_lower(_ value: HttpTimingBreakdown) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpTimingBreakdown_lower(_ value: HttpTimingBreakdown) -> RustBuffer {
     return FfiConverterTypeHttpTimingBreakdown.lower(value)
 }
 
@@ -3180,7 +3202,7 @@ public func FfiConverterTypeIdentityChangeDiff_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeIdentityChangeDiff_lower(_ value: IdentityChangeDiff) -> RustBuffer {
+@Sendable public func FfiConverterTypeIdentityChangeDiff_lower(_ value: IdentityChangeDiff) -> RustBuffer {
     return FfiConverterTypeIdentityChangeDiff.lower(value)
 }
 
@@ -3238,7 +3260,7 @@ public func FfiConverterTypeKeyValuePair_lift(_ buf: RustBuffer) throws -> KeyVa
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeKeyValuePair_lower(_ value: KeyValuePair) -> RustBuffer {
+@Sendable public func FfiConverterTypeKeyValuePair_lower(_ value: KeyValuePair) -> RustBuffer {
     return FfiConverterTypeKeyValuePair.lower(value)
 }
 
@@ -3299,7 +3321,7 @@ public func FfiConverterTypeMatchedOperation_lift(_ buf: RustBuffer) throws -> M
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMatchedOperation_lower(_ value: MatchedOperation) -> RustBuffer {
+@Sendable public func FfiConverterTypeMatchedOperation_lower(_ value: MatchedOperation) -> RustBuffer {
     return FfiConverterTypeMatchedOperation.lower(value)
 }
 
@@ -3365,7 +3387,7 @@ public func FfiConverterTypeMultipartField_lift(_ buf: RustBuffer) throws -> Mul
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeMultipartField_lower(_ value: MultipartField) -> RustBuffer {
+@Sendable public func FfiConverterTypeMultipartField_lower(_ value: MultipartField) -> RustBuffer {
     return FfiConverterTypeMultipartField.lower(value)
 }
 
@@ -3455,7 +3477,7 @@ public func FfiConverterTypeNormalizedAuth_lift(_ buf: RustBuffer) throws -> Nor
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedAuth_lower(_ value: NormalizedAuth) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedAuth_lower(_ value: NormalizedAuth) -> RustBuffer {
     return FfiConverterTypeNormalizedAuth.lower(value)
 }
 
@@ -3517,7 +3539,7 @@ public func FfiConverterTypeNormalizedBinding_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedBinding_lower(_ value: NormalizedBinding) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedBinding_lower(_ value: NormalizedBinding) -> RustBuffer {
     return FfiConverterTypeNormalizedBinding.lower(value)
 }
 
@@ -3571,7 +3593,7 @@ public func FfiConverterTypeNormalizedBodyCandidate_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedBodyCandidate_lower(_ value: NormalizedBodyCandidate) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedBodyCandidate_lower(_ value: NormalizedBodyCandidate) -> RustBuffer {
     return FfiConverterTypeNormalizedBodyCandidate.lower(value)
 }
 
@@ -3625,7 +3647,7 @@ public func FfiConverterTypeNormalizedEnvironment_lift(_ buf: RustBuffer) throws
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedEnvironment_lower(_ value: NormalizedEnvironment) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedEnvironment_lower(_ value: NormalizedEnvironment) -> RustBuffer {
     return FfiConverterTypeNormalizedEnvironment.lower(value)
 }
 
@@ -3687,7 +3709,7 @@ public func FfiConverterTypeNormalizedFolder_lift(_ buf: RustBuffer) throws -> N
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedFolder_lower(_ value: NormalizedFolder) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedFolder_lower(_ value: NormalizedFolder) -> RustBuffer {
     return FfiConverterTypeNormalizedFolder.lower(value)
 }
 
@@ -3753,7 +3775,7 @@ public func FfiConverterTypeNormalizedFormDataEntry_lift(_ buf: RustBuffer) thro
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedFormDataEntry_lower(_ value: NormalizedFormDataEntry) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedFormDataEntry_lower(_ value: NormalizedFormDataEntry) -> RustBuffer {
     return FfiConverterTypeNormalizedFormDataEntry.lower(value)
 }
 
@@ -3811,7 +3833,7 @@ public func FfiConverterTypeNormalizedKeyValue_lift(_ buf: RustBuffer) throws ->
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedKeyValue_lower(_ value: NormalizedKeyValue) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedKeyValue_lower(_ value: NormalizedKeyValue) -> RustBuffer {
     return FfiConverterTypeNormalizedKeyValue.lower(value)
 }
 
@@ -3923,7 +3945,7 @@ public func FfiConverterTypeNormalizedOperation_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedOperation_lower(_ value: NormalizedOperation) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedOperation_lower(_ value: NormalizedOperation) -> RustBuffer {
     return FfiConverterTypeNormalizedOperation.lower(value)
 }
 
@@ -3993,7 +4015,7 @@ public func FfiConverterTypeNormalizedParameter_lift(_ buf: RustBuffer) throws -
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedParameter_lower(_ value: NormalizedParameter) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedParameter_lower(_ value: NormalizedParameter) -> RustBuffer {
     return FfiConverterTypeNormalizedParameter.lower(value)
 }
 
@@ -4077,7 +4099,7 @@ public func FfiConverterTypeNormalizedProject_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedProject_lower(_ value: NormalizedProject) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedProject_lower(_ value: NormalizedProject) -> RustBuffer {
     return FfiConverterTypeNormalizedProject.lower(value)
 }
 
@@ -4147,7 +4169,7 @@ public func FfiConverterTypeNormalizedSecurityScheme_lift(_ buf: RustBuffer) thr
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedSecurityScheme_lower(_ value: NormalizedSecurityScheme) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedSecurityScheme_lower(_ value: NormalizedSecurityScheme) -> RustBuffer {
     return FfiConverterTypeNormalizedSecurityScheme.lower(value)
 }
 
@@ -4216,7 +4238,7 @@ public func FfiConverterTypeOperationDiff_lift(_ buf: RustBuffer) throws -> Oper
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOperationDiff_lower(_ value: OperationDiff) -> RustBuffer {
+@Sendable public func FfiConverterTypeOperationDiff_lower(_ value: OperationDiff) -> RustBuffer {
     return FfiConverterTypeOperationDiff.lower(value)
 }
 
@@ -4283,7 +4305,7 @@ public func FfiConverterTypeSpecFieldDelta_lift(_ buf: RustBuffer) throws -> Spe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecFieldDelta_lower(_ value: SpecFieldDelta) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecFieldDelta_lower(_ value: SpecFieldDelta) -> RustBuffer {
     return FfiConverterTypeSpecFieldDelta.lower(value)
 }
 
@@ -4341,7 +4363,7 @@ public func FfiConverterTypeSpecImportResult_lift(_ buf: RustBuffer) throws -> S
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecImportResult_lower(_ value: SpecImportResult) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecImportResult_lower(_ value: SpecImportResult) -> RustBuffer {
     return FfiConverterTypeSpecImportResult.lower(value)
 }
 
@@ -4402,7 +4424,7 @@ public func FfiConverterTypeSpecOperationBinding_lift(_ buf: RustBuffer) throws 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecOperationBinding_lower(_ value: SpecOperationBinding) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecOperationBinding_lower(_ value: SpecOperationBinding) -> RustBuffer {
     return FfiConverterTypeSpecOperationBinding.lower(value)
 }
 
@@ -4456,7 +4478,7 @@ public func FfiConverterTypeSpecParseOptions_lift(_ buf: RustBuffer) throws -> S
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecParseOptions_lower(_ value: SpecParseOptions) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecParseOptions_lower(_ value: SpecParseOptions) -> RustBuffer {
     return FfiConverterTypeSpecParseOptions.lower(value)
 }
 
@@ -4525,7 +4547,7 @@ public func FfiConverterTypeSpecSyncDiff_lift(_ buf: RustBuffer) throws -> SpecS
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecSyncDiff_lower(_ value: SpecSyncDiff) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecSyncDiff_lower(_ value: SpecSyncDiff) -> RustBuffer {
     return FfiConverterTypeSpecSyncDiff.lower(value)
 }
 
@@ -4583,7 +4605,7 @@ public func FfiConverterTypeSpecWarning_lift(_ buf: RustBuffer) throws -> SpecWa
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecWarning_lower(_ value: SpecWarning) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecWarning_lower(_ value: SpecWarning) -> RustBuffer {
     return FfiConverterTypeSpecWarning.lower(value)
 }
 
@@ -4649,7 +4671,7 @@ public func FfiConverterTypeSseConfig_lift(_ buf: RustBuffer) throws -> SseConfi
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSseConfig_lower(_ value: SseConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeSseConfig_lower(_ value: SseConfig) -> RustBuffer {
     return FfiConverterTypeSseConfig.lower(value)
 }
 
@@ -4715,7 +4737,7 @@ public func FfiConverterTypeTcpConfig_lift(_ buf: RustBuffer) throws -> TcpConfi
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTcpConfig_lower(_ value: TcpConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeTcpConfig_lower(_ value: TcpConfig) -> RustBuffer {
     return FfiConverterTypeTcpConfig.lower(value)
 }
 
@@ -4777,7 +4799,7 @@ public func FfiConverterTypeUdpConfig_lift(_ buf: RustBuffer) throws -> UdpConfi
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUdpConfig_lower(_ value: UdpConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeUdpConfig_lower(_ value: UdpConfig) -> RustBuffer {
     return FfiConverterTypeUdpConfig.lower(value)
 }
 
@@ -4843,7 +4865,7 @@ public func FfiConverterTypeWsConfig_lift(_ buf: RustBuffer) throws -> WsConfig 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWsConfig_lower(_ value: WsConfig) -> RustBuffer {
+@Sendable public func FfiConverterTypeWsConfig_lower(_ value: WsConfig) -> RustBuffer {
     return FfiConverterTypeWsConfig.lower(value)
 }
 
@@ -4915,7 +4937,7 @@ public func FfiConverterTypeBindingProtocol_lift(_ buf: RustBuffer) throws -> Bi
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeBindingProtocol_lower(_ value: BindingProtocol) -> RustBuffer {
+@Sendable public func FfiConverterTypeBindingProtocol_lower(_ value: BindingProtocol) -> RustBuffer {
     return FfiConverterTypeBindingProtocol.lower(value)
 }
 
@@ -5002,7 +5024,7 @@ public func FfiConverterTypeExportAuthType_lift(_ buf: RustBuffer) throws -> Exp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportAuthType_lower(_ value: ExportAuthType) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportAuthType_lower(_ value: ExportAuthType) -> RustBuffer {
     return FfiConverterTypeExportAuthType.lower(value)
 }
 
@@ -5096,7 +5118,7 @@ public func FfiConverterTypeExportBodyType_lift(_ buf: RustBuffer) throws -> Exp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportBodyType_lower(_ value: ExportBodyType) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportBodyType_lower(_ value: ExportBodyType) -> RustBuffer {
     return FfiConverterTypeExportBodyType.lower(value)
 }
 
@@ -5162,7 +5184,7 @@ public func FfiConverterTypeExportFormat_lift(_ buf: RustBuffer) throws -> Expor
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeExportFormat_lower(_ value: ExportFormat) -> RustBuffer {
+@Sendable public func FfiConverterTypeExportFormat_lower(_ value: ExportFormat) -> RustBuffer {
     return FfiConverterTypeExportFormat.lower(value)
 }
 
@@ -5272,7 +5294,7 @@ public func FfiConverterTypeGrpcEvent_lift(_ buf: RustBuffer) throws -> GrpcEven
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcEvent_lower(_ value: GrpcEvent) -> RustBuffer {
+@Sendable public func FfiConverterTypeGrpcEvent_lower(_ value: GrpcEvent) -> RustBuffer {
     return FfiConverterTypeGrpcEvent.lower(value)
 }
 
@@ -5352,7 +5374,7 @@ public func FfiConverterTypeGrpcRpcKind_lift(_ buf: RustBuffer) throws -> GrpcRp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeGrpcRpcKind_lower(_ value: GrpcRpcKind) -> RustBuffer {
+@Sendable public func FfiConverterTypeGrpcRpcKind_lower(_ value: GrpcRpcKind) -> RustBuffer {
     return FfiConverterTypeGrpcRpcKind.lower(value)
 }
 
@@ -5463,7 +5485,7 @@ public func FfiConverterTypeHttpBody_lift(_ buf: RustBuffer) throws -> HttpBody 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpBody_lower(_ value: HttpBody) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpBody_lower(_ value: HttpBody) -> RustBuffer {
     return FfiConverterTypeHttpBody.lower(value)
 }
 
@@ -5564,7 +5586,7 @@ public func FfiConverterTypeHttpMethod_lift(_ buf: RustBuffer) throws -> HttpMet
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpMethod_lower(_ value: HttpMethod) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpMethod_lower(_ value: HttpMethod) -> RustBuffer {
     return FfiConverterTypeHttpMethod.lower(value)
 }
 
@@ -5637,7 +5659,7 @@ public func FfiConverterTypeHttpVersion_lift(_ buf: RustBuffer) throws -> HttpVe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeHttpVersion_lower(_ value: HttpVersion) -> RustBuffer {
+@Sendable public func FfiConverterTypeHttpVersion_lower(_ value: HttpVersion) -> RustBuffer {
     return FfiConverterTypeHttpVersion.lower(value)
 }
 
@@ -5747,7 +5769,7 @@ public func FfiConverterTypeNormalizedBody_lift(_ buf: RustBuffer) throws -> Nor
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeNormalizedBody_lower(_ value: NormalizedBody) -> RustBuffer {
+@Sendable public func FfiConverterTypeNormalizedBody_lower(_ value: NormalizedBody) -> RustBuffer {
     return FfiConverterTypeNormalizedBody.lower(value)
 }
 
@@ -5813,7 +5835,7 @@ public func FfiConverterTypeOperationProtocol_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeOperationProtocol_lower(_ value: OperationProtocol) -> RustBuffer {
+@Sendable public func FfiConverterTypeOperationProtocol_lower(_ value: OperationProtocol) -> RustBuffer {
     return FfiConverterTypeOperationProtocol.lower(value)
 }
 
@@ -5893,7 +5915,7 @@ public func FfiConverterTypeParameterLocation_lift(_ buf: RustBuffer) throws -> 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeParameterLocation_lower(_ value: ParameterLocation) -> RustBuffer {
+@Sendable public func FfiConverterTypeParameterLocation_lower(_ value: ParameterLocation) -> RustBuffer {
     return FfiConverterTypeParameterLocation.lower(value)
 }
 
@@ -6045,7 +6067,7 @@ public func FfiConverterTypeReqeastError_lift(_ buf: RustBuffer) throws -> Reqea
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeReqeastError_lower(_ value: ReqeastError) -> RustBuffer {
+@Sendable public func FfiConverterTypeReqeastError_lower(_ value: ReqeastError) -> RustBuffer {
     return FfiConverterTypeReqeastError.lower(value)
 }
 
@@ -6120,7 +6142,7 @@ public func FfiConverterTypeSpecExportError_lift(_ buf: RustBuffer) throws -> Sp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecExportError_lower(_ value: SpecExportError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecExportError_lower(_ value: SpecExportError) -> RustBuffer {
     return FfiConverterTypeSpecExportError.lower(value)
 }
 
@@ -6215,7 +6237,7 @@ public func FfiConverterTypeSpecImportError_lift(_ buf: RustBuffer) throws -> Sp
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecImportError_lower(_ value: SpecImportError) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecImportError_lower(_ value: SpecImportError) -> RustBuffer {
     return FfiConverterTypeSpecImportError.lower(value)
 }
 
@@ -6336,7 +6358,7 @@ public func FfiConverterTypeSpecSourceHint_lift(_ buf: RustBuffer) throws -> Spe
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecSourceHint_lower(_ value: SpecSourceHint) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecSourceHint_lower(_ value: SpecSourceHint) -> RustBuffer {
     return FfiConverterTypeSpecSourceHint.lower(value)
 }
 
@@ -6433,7 +6455,7 @@ public func FfiConverterTypeSpecSyncField_lift(_ buf: RustBuffer) throws -> Spec
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSpecSyncField_lower(_ value: SpecSyncField) -> RustBuffer {
+@Sendable public func FfiConverterTypeSpecSyncField_lower(_ value: SpecSyncField) -> RustBuffer {
     return FfiConverterTypeSpecSyncField.lower(value)
 }
 
@@ -6534,7 +6556,7 @@ public func FfiConverterTypeSseEvent_lift(_ buf: RustBuffer) throws -> SseEvent 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeSseEvent_lower(_ value: SseEvent) -> RustBuffer {
+@Sendable public func FfiConverterTypeSseEvent_lower(_ value: SseEvent) -> RustBuffer {
     return FfiConverterTypeSseEvent.lower(value)
 }
 
@@ -6623,7 +6645,7 @@ public func FfiConverterTypeTcpEvent_lift(_ buf: RustBuffer) throws -> TcpEvent 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeTcpEvent_lower(_ value: TcpEvent) -> RustBuffer {
+@Sendable public func FfiConverterTypeTcpEvent_lower(_ value: TcpEvent) -> RustBuffer {
     return FfiConverterTypeTcpEvent.lower(value)
 }
 
@@ -6696,7 +6718,7 @@ public func FfiConverterTypeUdpEvent_lift(_ buf: RustBuffer) throws -> UdpEvent 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeUdpEvent_lower(_ value: UdpEvent) -> RustBuffer {
+@Sendable public func FfiConverterTypeUdpEvent_lower(_ value: UdpEvent) -> RustBuffer {
     return FfiConverterTypeUdpEvent.lower(value)
 }
 
@@ -6783,7 +6805,7 @@ public func FfiConverterTypeValueSource_lift(_ buf: RustBuffer) throws -> ValueS
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeValueSource_lower(_ value: ValueSource) -> RustBuffer {
+@Sendable public func FfiConverterTypeValueSource_lower(_ value: ValueSource) -> RustBuffer {
     return FfiConverterTypeValueSource.lower(value)
 }
 
@@ -6896,7 +6918,7 @@ public func FfiConverterTypeWsEvent_lift(_ buf: RustBuffer) throws -> WsEvent {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterTypeWsEvent_lower(_ value: WsEvent) -> RustBuffer {
+@Sendable public func FfiConverterTypeWsEvent_lower(_ value: WsEvent) -> RustBuffer {
     return FfiConverterTypeWsEvent.lower(value)
 }
 
@@ -6939,7 +6961,9 @@ fileprivate struct UniffiCallbackInterfaceGrpcEventHandler {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let event = event
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterCallbackInterfaceGrpcEventHandler.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7032,7 +7056,7 @@ public func FfiConverterCallbackInterfaceGrpcEventHandler_lift(_ handle: UInt64)
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceGrpcEventHandler_lower(_ v: GrpcEventHandler) -> UInt64 {
+@Sendable public func FfiConverterCallbackInterfaceGrpcEventHandler_lower(_ v: GrpcEventHandler) -> UInt64 {
     return FfiConverterCallbackInterfaceGrpcEventHandler.lower(v)
 }
 
@@ -7074,7 +7098,9 @@ fileprivate struct UniffiCallbackInterfaceSseEventHandler {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let event = event
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterCallbackInterfaceSseEventHandler.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7167,7 +7193,7 @@ public func FfiConverterCallbackInterfaceSseEventHandler_lift(_ handle: UInt64) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceSseEventHandler_lower(_ v: SseEventHandler) -> UInt64 {
+@Sendable public func FfiConverterCallbackInterfaceSseEventHandler_lower(_ v: SseEventHandler) -> UInt64 {
     return FfiConverterCallbackInterfaceSseEventHandler.lower(v)
 }
 
@@ -7209,7 +7235,9 @@ fileprivate struct UniffiCallbackInterfaceTcpEventHandler {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let event = event
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterCallbackInterfaceTcpEventHandler.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7302,7 +7330,7 @@ public func FfiConverterCallbackInterfaceTcpEventHandler_lift(_ handle: UInt64) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceTcpEventHandler_lower(_ v: TcpEventHandler) -> UInt64 {
+@Sendable public func FfiConverterCallbackInterfaceTcpEventHandler_lower(_ v: TcpEventHandler) -> UInt64 {
     return FfiConverterCallbackInterfaceTcpEventHandler.lower(v)
 }
 
@@ -7344,7 +7372,9 @@ fileprivate struct UniffiCallbackInterfaceUdpEventHandler {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let event = event
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterCallbackInterfaceUdpEventHandler.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7437,7 +7467,7 @@ public func FfiConverterCallbackInterfaceUdpEventHandler_lift(_ handle: UInt64) 
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceUdpEventHandler_lower(_ v: UdpEventHandler) -> UInt64 {
+@Sendable public func FfiConverterCallbackInterfaceUdpEventHandler_lower(_ v: UdpEventHandler) -> UInt64 {
     return FfiConverterCallbackInterfaceUdpEventHandler.lower(v)
 }
 
@@ -7479,7 +7509,9 @@ fileprivate struct UniffiCallbackInterfaceWsEventHandler {
             uniffiOutReturn: UnsafeMutableRawPointer,
             uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
         ) in
-            let makeCall = {
+            nonisolated(unsafe) let event = event
+
+            let makeCall: @Sendable () throws -> () = {
                 () throws -> () in
                 guard let uniffiObj = try? FfiConverterCallbackInterfaceWsEventHandler.handleMap.get(handle: uniffiHandle) else {
                     throw UniffiInternalError.unexpectedStaleHandle
@@ -7572,7 +7604,7 @@ public func FfiConverterCallbackInterfaceWsEventHandler_lift(_ handle: UInt64) t
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
-public func FfiConverterCallbackInterfaceWsEventHandler_lower(_ v: WsEventHandler) -> UInt64 {
+@Sendable public func FfiConverterCallbackInterfaceWsEventHandler_lower(_ v: WsEventHandler) -> UInt64 {
     return FfiConverterCallbackInterfaceWsEventHandler.lower(v)
 }
 
@@ -8563,136 +8595,136 @@ private enum InitializationResult {
 // the code inside is only computed once.
 private let initializationResult: InitializationResult = {
     // Get the bindings contract version from our ComponentInterface
-    let bindings_contract_version = 30
+    let bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     let scaffolding_contract_version = ffi_reqeast_core_uniffi_contract_version()
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_init_logging() != 33360) {
+    if (uniffi_reqeast_core_checksum_func_init_logging() != 19919) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_hex_to_wire() != 44272) {
+    if (uniffi_reqeast_core_checksum_func_hex_to_wire() != 57970) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_fetch_reflection_descriptors() != 59711) {
+    if (uniffi_reqeast_core_checksum_func_fetch_reflection_descriptors() != 27854) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_compile_proto_bundle() != 49454) {
+    if (uniffi_reqeast_core_checksum_func_compile_proto_bundle() != 22978) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_fingerprint_descriptor_bytes() != 3015) {
+    if (uniffi_reqeast_core_checksum_func_fingerprint_descriptor_bytes() != 45683) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_list_grpc_services() != 52718) {
+    if (uniffi_reqeast_core_checksum_func_list_grpc_services() != 32419) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_invoke_unary() != 25240) {
+    if (uniffi_reqeast_core_checksum_func_invoke_unary() != 55334) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_jq_filter() != 45902) {
+    if (uniffi_reqeast_core_checksum_func_jq_filter() != 21605) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_diff_spec() != 716) {
+    if (uniffi_reqeast_core_checksum_func_diff_spec() != 44846) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_export_openapi() != 38067) {
+    if (uniffi_reqeast_core_checksum_func_export_openapi() != 9866) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_export_postman() != 58220) {
+    if (uniffi_reqeast_core_checksum_func_export_postman() != 14653) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_canonical_fingerprint() != 4753) {
+    if (uniffi_reqeast_core_checksum_func_canonical_fingerprint() != 57986) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_func_parse_spec() != 31138) {
+    if (uniffi_reqeast_core_checksum_func_parse_spec() != 31528) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_cancel() != 24018) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_cancel() != 9088) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_half_close() != 28222) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_half_close() != 10314) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_send_message() != 54445) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_send_message() != 37280) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpcclient_start_stream() != 64677) {
+    if (uniffi_reqeast_core_checksum_method_grpcclient_start_stream() != 31613) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_httpclient_send() != 50081) {
+    if (uniffi_reqeast_core_checksum_method_httpclient_send() != 17189) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_sseclient_connect() != 33582) {
+    if (uniffi_reqeast_core_checksum_method_sseclient_connect() != 32095) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_sseclient_disconnect() != 34980) {
+    if (uniffi_reqeast_core_checksum_method_sseclient_disconnect() != 58384) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpclient_connect() != 21536) {
+    if (uniffi_reqeast_core_checksum_method_tcpclient_connect() != 146) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpclient_disconnect() != 46224) {
+    if (uniffi_reqeast_core_checksum_method_tcpclient_disconnect() != 22945) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpclient_send() != 34625) {
+    if (uniffi_reqeast_core_checksum_method_tcpclient_send() != 63147) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpclient_send() != 3165) {
+    if (uniffi_reqeast_core_checksum_method_udpclient_send() != 8824) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpclient_start() != 50794) {
+    if (uniffi_reqeast_core_checksum_method_udpclient_start() != 24774) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpclient_stop() != 7455) {
+    if (uniffi_reqeast_core_checksum_method_udpclient_stop() != 14140) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_connect() != 49981) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_connect() != 52160) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_disconnect() != 42429) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_disconnect() != 60567) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_ping() != 55037) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_ping() != 3158) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_send_binary() != 51401) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_send_binary() != 57276) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wsclient_send_text() != 60500) {
+    if (uniffi_reqeast_core_checksum_method_wsclient_send_text() != 1907) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_grpcclient_new() != 16833) {
+    if (uniffi_reqeast_core_checksum_constructor_grpcclient_new() != 43896) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_httpclient_new() != 1328) {
+    if (uniffi_reqeast_core_checksum_constructor_httpclient_new() != 11843) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_sseclient_new() != 21366) {
+    if (uniffi_reqeast_core_checksum_constructor_sseclient_new() != 11309) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_tcpclient_new() != 43736) {
+    if (uniffi_reqeast_core_checksum_constructor_tcpclient_new() != 42076) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_udpclient_new() != 57179) {
+    if (uniffi_reqeast_core_checksum_constructor_udpclient_new() != 9274) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_constructor_wsclient_new() != 39948) {
+    if (uniffi_reqeast_core_checksum_constructor_wsclient_new() != 5700) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_grpceventhandler_on_event() != 15314) {
+    if (uniffi_reqeast_core_checksum_method_grpceventhandler_on_event() != 57777) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_sseeventhandler_on_event() != 11780) {
+    if (uniffi_reqeast_core_checksum_method_sseeventhandler_on_event() != 46703) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_tcpeventhandler_on_event() != 40399) {
+    if (uniffi_reqeast_core_checksum_method_tcpeventhandler_on_event() != 65012) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_udpeventhandler_on_event() != 27297) {
+    if (uniffi_reqeast_core_checksum_method_udpeventhandler_on_event() != 13851) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_reqeast_core_checksum_method_wseventhandler_on_event() != 62124) {
+    if (uniffi_reqeast_core_checksum_method_wseventhandler_on_event() != 25905) {
         return InitializationResult.apiChecksumMismatch
     }
 

@@ -40,18 +40,12 @@ struct RequestListView: View {
     }
 
     var body: some View {
-        Group {
-            if isPhone {
-                List {
-                    requestListContent
-                }
-                .refreshable { await CloudSyncService.shared.syncChanges() }
-            } else {
-                List(selection: $selectedRequestId) {
-                    requestListContent
-                }
-            }
+        List(selection: $selectedRequestId) {
+            requestListContent
         }
+        #if !os(macOS)
+        .refreshable { await CloudSyncService.shared.syncChanges() }
+        #endif
         .listStyle(.sidebar)
         .onAppear {
             expandedFolderIds = Set(folders.map(\.id))
@@ -126,12 +120,16 @@ struct RequestListView: View {
                 }
             }
 
-            ToolbarItemGroup(placement: .primaryAction) {
-                if project.specLink != nil {
+            if project.specLink != nil {
+                ToolbarItem(placement: .primaryAction) {
                     specToolbarBadge
                 }
+            }
+
+            ToolbarItem(placement: .primaryAction) {
                 addRequestMenu
             }
+            .keepsVisibleLongest()
         }
         .sheet(isPresented: $showingFolderSheet) {
             RequestFolderSheet(store: store, projectId: project.id)
@@ -183,7 +181,11 @@ struct RequestListView: View {
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
+                        #if os(macOS)
                         Button("Done") { showingSpecLinkPanel = false }
+                        #else
+                        Button(role: .close) { showingSpecLinkPanel = false }
+                        #endif
                     }
                 }
             }
@@ -228,26 +230,11 @@ struct RequestListView: View {
         let unfoldered = filteredRequests(store.unfolderedRequests(for: project.id))
         if !unfoldered.isEmpty || (folders.isEmpty && searchText.isEmpty && !showStaleOnly) {
             ForEach(unfoldered) { request in
-                if isPhone {
-                    NavigationLink {
-                        RequestEditorView(store: store, requestId: request.id)
-                            .navigationTitle(request.name)
-                            #if !os(macOS)
-                            .toolbarTitleDisplayMode(.inline)
-                            #endif
-                    } label: {
-                        RequestRowView(request: request)
-                    }
+                RequestRowView(request: request)
+                    .tag(request.id)
                     .contextMenu {
                         requestContextMenu(for: request)
                     }
-                } else {
-                    RequestRowView(request: request)
-                        .tag(request.id)
-                        .contextMenu {
-                            requestContextMenu(for: request)
-                        }
-                }
             }
         }
 
@@ -404,7 +391,7 @@ struct RequestListView: View {
         Menu {
             addMenuContent
         } label: {
-            Image(systemName: "plus")
+            Label("New Request", systemImage: "plus")
         }
         .accessibilityIdentifier("add-request-menu")
     }

@@ -4,11 +4,12 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import SwiftUI
 
 // MARK: - Extensions on Rust-generated HttpMethod
 
-extension HttpMethod: Codable, CaseIterable {
+extension HttpMethod: @retroactive Decodable, @retroactive Encodable, @retroactive CaseIterable {
     public static var allCases: [HttpMethod] {
         [.get, .post, .put, .patch, .delete, .head, .options]
     }

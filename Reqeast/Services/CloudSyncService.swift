@@ -10,7 +10,7 @@ import os
 private let logger = Logger(subsystem: "app.reqeast", category: "CloudSync")
 
 @MainActor
-final class CloudSyncService {
+final class CloudSyncService: Sendable {
     static let shared = CloudSyncService()
 
     private let containerID = "iCloud.app.reqeast"

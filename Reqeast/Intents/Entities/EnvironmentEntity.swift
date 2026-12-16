@@ -6,8 +6,8 @@
 import AppIntents
 
 struct EnvironmentEntity: AppEntity {
-    static var defaultQuery = EnvironmentEntityQuery()
-    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Environment"
+    static let defaultQuery = EnvironmentEntityQuery()
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Environment"
 
     var id: UUID
     var projectId: UUID

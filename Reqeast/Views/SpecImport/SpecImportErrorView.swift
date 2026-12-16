@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct SpecImportErrorView: View {

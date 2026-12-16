@@ -73,7 +73,7 @@ struct CodeSnippetSheet: View {
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { dismiss() }
+                        Button(role: .close) { dismiss() }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         copyButton

@@ -5,6 +5,7 @@ use tokio::sync::mpsc;
 
 use super::client::{SseCommand, SseConfig, SseEvent, SseEventHandler};
 use super::parser::SseParser;
+use crate::error::ReqeastError;
 
 pub(crate) async fn run_event_loop(
   config: SseConfig,
@@ -57,7 +58,7 @@ pub(crate) async fn run_event_loop(
     Ok(r) => r,
     Err(e) => {
       handler.on_event(SseEvent::Error {
-        error: format!("Connection failed: {e}"),
+        error: ReqeastError::from(e).to_string(),
       });
       return;
     }

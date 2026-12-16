@@ -4,8 +4,9 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
-class WsEventBridge: WsEventHandler {
+nonisolated final class WsEventBridge: WsEventHandler {
     private let store: WebSocketSessionStore
 
     init(store: WebSocketSessionStore) {
@@ -14,7 +15,7 @@ class WsEventBridge: WsEventHandler {
 
     func onEvent(event: WsEvent) {
         Task { @MainActor in
-            self.store.handleEvent(event)
+            self.store.handleEvent(event, from: self)
         }
     }
 }
@@ -30,6 +31,9 @@ class WebSocketSessionStore {
     var unreadCount: Int = 0
 
     private var client: WsClient?
+    /// The bridge of the session in progress. Events from an earlier one (the user disconnected or
+    /// reconnected before they arrived) are dropped.
+    private var bridge: WsEventBridge?
     private var autoPingTask: Task<Void, Never>?
 
     func markRead() {
@@ -57,9 +61,11 @@ class WebSocketSessionStore {
             )
 
             let bridge = WsEventBridge(store: self)
+            self.bridge = bridge
             try wsClient.connect(config: config, handler: bridge)
         } catch {
             isConnecting = false
+            bridge = nil
             let reqError = RequestError.from(error)
             messages.append(.system(String(localized: "Connection failed: \(reqError.message)")))
             self.error = reqError
@@ -137,6 +143,7 @@ class WebSocketSessionStore {
             try? client.disconnect()
         }
         client = nil
+        bridge = nil
         isConnected = false
         isConnecting = false
         messages.append(.system(String(localized: "Disconnected")))
@@ -148,6 +155,11 @@ class WebSocketSessionStore {
     }
 
     // MARK: - Event Handling
+
+    func handleEvent(_ event: WsEvent, from source: WsEventBridge) {
+        guard source === bridge else { return }
+        handleEvent(event)
+    }
 
     func handleEvent(_ event: WsEvent) {
         switch event {
@@ -177,14 +189,17 @@ class WebSocketSessionStore {
             isConnected = false
             isConnecting = false
             client = nil
+            bridge = nil
             stopAutoPing()
-            messages.append(.system(String(localized: "Disconnected [\(code)]: \(reason)")))
+            let closeCode = String(code)
+            messages.append(.system(String(localized: "Disconnected [\(closeCode)]: \(reason)")))
 
 
         case .error(let errorMsg):
             isConnected = false
             isConnecting = false
             client = nil
+            bridge = nil
             stopAutoPing()
             error = RequestError.from(message: errorMsg, kind: .webSocketError)
             messages.append(.system(String(localized: "Error: \(errorMsg)")))

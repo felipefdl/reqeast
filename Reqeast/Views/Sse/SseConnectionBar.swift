@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct SseConnectionBar: View, RequestDataBindable {
@@ -15,7 +16,7 @@ struct SseConnectionBar: View, RequestDataBindable {
     @State private var showingSettings = false
     private var sseData: SseRequestData { readData() }
 
-    func readData() -> SseRequestData {
+    func readData(from request: Request) -> SseRequestData {
         request.sseData ?? SseRequestData()
     }
 
@@ -107,8 +108,8 @@ struct SseConnectionBar: View, RequestDataBindable {
             }
             .navigationTitle("Settings")
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { showingSettings = false }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(role: .close) { showingSettings = false }
                 }
             }
         }

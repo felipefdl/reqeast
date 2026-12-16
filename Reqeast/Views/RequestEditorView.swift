@@ -38,46 +38,14 @@ struct RequestEditorView: View {
                 }
             }
             .toolbar {
-                ToolbarItem(placement: .automatic) {
-                    EnvironmentToolbarPicker(
-                        environments: environmentsBinding(for: request),
-                        projectId: request.projectId
-                    )
-                }
-                if request.type == .http {
-                    if horizontalSizeClass == .compact {
-                        ToolbarItem(placement: .automatic) {
-                            Button { showingHistory.toggle() } label: {
-                                Label("History", systemImage: "clock.arrow.circlepath")
-                            }
-                        }
-                        ToolbarItem(placement: .automatic) {
-                            Menu {
-                                Button { showingImportRequest = true } label: {
-                                    Label("Import Request", systemImage: "square.and.arrow.down")
-                                }
-                                Button { showingCodeSnippet = true } label: {
-                                    Label("Code Snippet", systemImage: "square.and.arrow.up")
-                                }
-                            } label: {
-                                Label("More", systemImage: "ellipsis.circle")
-                            }
-                        }
-                    } else {
-                        ToolbarItem(placement: .automatic) {
-                            Button { showingImportRequest = true } label: {
-                                Label("Import Request", systemImage: "square.and.arrow.down")
-                            }
-                            .help("Import from cURL, wget, or HTTPie")
-                        }
-                        ToolbarItem(placement: .automatic) {
-                            Button { showingCodeSnippet = true } label: {
-                                Label("Code Snippet", systemImage: "square.and.arrow.up")
-                            }
-                            .help("Generate Code Snippet")
-                        }
-                    }
-                }
+                RequestEditorToolbar(
+                    request: request,
+                    environments: environmentsBinding(for: request),
+                    isCompact: horizontalSizeClass == .compact,
+                    showingHistory: $showingHistory,
+                    showingImportRequest: $showingImportRequest,
+                    showingCodeSnippet: $showingCodeSnippet
+                )
             }
             .sheet(isPresented: $showingImportRequest) {
                 ImportRequestSheet(store: store, request: request)
@@ -97,6 +65,12 @@ struct RequestEditorView: View {
                     },
                     onDismiss: { showingHistory = false }
                 )
+            }
+            // Messages that arrive while the request is on screen are seen, so they never count as unread.
+            .onChange(of: SessionRegistry.shared.unreadCount(for: request.id)) { _, unread in
+                if unread > 0 {
+                    SessionRegistry.shared.markRead(for: request.id)
+                }
             }
             #if os(macOS)
             .focusedSceneValue(\.isHttpRequest, request.type == .http)

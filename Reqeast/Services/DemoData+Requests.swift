@@ -5,6 +5,7 @@
 
 #if DEBUG
 import Foundation
+import ReqeastCoreBindings
 
 enum DemoRequests {
     static func create(in store: ProjectStore, projects: DemoProjects.Result) -> Request.ID? {

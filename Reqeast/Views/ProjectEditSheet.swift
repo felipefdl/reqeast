@@ -115,10 +115,10 @@ struct ProjectEditSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(role: .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(confirmButtonTitle) { save() }
+                    Button(confirmButtonTitle, systemImage: "checkmark", role: .confirm) { save() }
                         .disabled(isSaveDisabled)
                 }
             }

@@ -7,6 +7,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Security
 
 // MARK: - Types
@@ -402,7 +403,7 @@ enum GitSpecSourceService {
 
 // MARK: - PAT Keychain (non-synced)
 
-final class GitTokenKeychainService {
+final class GitTokenKeychainService: Sendable {
     static let shared = GitTokenKeychainService()
 
     private let service = "\(StorageEnvironment.keyPrefix)com.reqeast.git.pat"

@@ -104,10 +104,21 @@ pub fn spawn() -> (SocketAddr, FixtureServerGuard) {
 
       let (stop_tx, stop_rx) = oneshot::channel::<()>();
       let service = GreeterServer::new(GreeterService);
+      // tonic-reflection answers FileContainingSymbol with the defining file only, without its
+      // imports, so it also exercises the client's import resolution.
+      let root = env!("CARGO_MANIFEST_DIR");
+      let bundle =
+        reqeast_core::compile_proto_bundle(format!("{root}/tests/fixtures/grpc"), vec!["hello.proto".into()])
+          .expect("compile hello.proto for reflection");
+      let reflection = tonic_reflection::server::Builder::configure()
+        .register_encoded_file_descriptor_set(&bundle.descriptor_bytes)
+        .build_v1()
+        .expect("reflection service");
 
       let server = tokio::spawn(async move {
         Server::builder()
           .add_service(service)
+          .add_service(reflection)
           .serve_with_incoming_shutdown(TcpListenerStream::new(listener), async {
             let _ = stop_rx.await;
           })

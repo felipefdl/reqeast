@@ -99,12 +99,12 @@ struct ExportSpecSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button(role: .cancel) { dismiss() }
                         .disabled(isExporting)
                         .accessibilityIdentifier(SpecExportAccessibility.sheetCancelButton)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Export...") { prepareExport() }
+                    Button("Export...", systemImage: "checkmark", role: .confirm) { prepareExport() }
                         .disabled(isExporting)
                         .accessibilityIdentifier(SpecExportAccessibility.sheetExportButton)
                 }
@@ -154,6 +154,7 @@ struct ExportSpecSheet: View {
                 Text(String(localized: "Postman Collection")).tag(SpecExportKind.postman)
             }
             .pickerStyle(.segmented)
+            .tint(.primary)
 
             if kind == .openapi {
                 Picker(String(localized: "OpenAPI format"), selection: $options.openApiFormat) {

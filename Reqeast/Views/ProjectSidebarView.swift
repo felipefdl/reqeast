@@ -17,6 +17,7 @@ struct ProjectSidebarView: View {
 
     @State private var showingFolderManager = false
     @State private var editingProject: Project?
+    @Environment(\.isSplitViewCollapsed) private var isSplitViewCollapsed
 
     var body: some View {
         ProjectSidebarList(
@@ -34,10 +35,11 @@ struct ProjectSidebarView: View {
                 onImportSpec: onImportSpec
             )
         }
-        .navigationTitle(isPhone && !store.hasActiveProjects ? "" : "Projects")
+        .navigationTitle(isSplitViewCollapsed && !store.hasActiveProjects ? "" : "Projects")
         .toolbar {
             ProjectSidebarToolbar(
-                store: store,
+                showsAddMenu: store.hasActiveProjects || !isSplitViewCollapsed,
+                isSplitViewCollapsed: isSplitViewCollapsed,
                 onNewProject: onNewProject,
                 onShowSettings: onShowSettings,
                 onImportSpec: onImportSpec,

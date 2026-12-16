@@ -22,7 +22,7 @@ struct UdpRequestFullView: View, RequestDataBindable {
 
     var udpData: UdpRequestData { readData() }
 
-    func readData() -> UdpRequestData {
+    func readData(from request: Request) -> UdpRequestData {
         request.udpData ?? UdpRequestData()
     }
 

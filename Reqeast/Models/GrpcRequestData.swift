@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 enum GrpcSchemaSource: String, Codable, CaseIterable, Hashable {
     case protoBundle
@@ -100,7 +101,7 @@ struct GrpcRequestData: Codable, Hashable {
 
 // MARK: - GrpcRpcKind Codable
 
-extension GrpcRpcKind: Codable {
+extension GrpcRpcKind: @retroactive Decodable, @retroactive Encodable {
     private enum Storage: String, Codable {
         case unary
         case serverStreaming

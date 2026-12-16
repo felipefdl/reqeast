@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 
@@ -21,16 +22,16 @@ struct SpecImportMapperTests {
             .appendingPathComponent("Fixtures/SpecImport", isDirectory: true)
     }()
 
-    struct GoldenFixtureOptions {
+    nonisolated struct GoldenFixtureOptions {
         var folderStrategy: SpecFolderStrategy = .tags
     }
 
-    struct GoldenCase: Sendable {
+    nonisolated struct GoldenCase: Sendable {
         let name: String
         var options: GoldenFixtureOptions = GoldenFixtureOptions()
     }
 
-    static let goldenCases: [GoldenCase] = [
+    nonisolated static let goldenCases: [GoldenCase] = [
         GoldenCase(name: "petstore-2.0"),
         GoldenCase(name: "petstore-3.0"),
         GoldenCase(name: "petstore-3.1"),

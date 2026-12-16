@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct GrpcMethodPicker: View, RequestDataBindable {
@@ -13,7 +14,7 @@ struct GrpcMethodPicker: View, RequestDataBindable {
 
     private var grpcData: GrpcRequestData { readData() }
 
-    func readData() -> GrpcRequestData {
+    func readData(from request: Request) -> GrpcRequestData {
         request.grpcData ?? GrpcRequestData()
     }
 

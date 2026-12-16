@@ -5,6 +5,7 @@
 
 import CloudKit
 import Foundation
+import ReqeastCoreBindings
 
 enum RequestErrorKind: String, Codable {
     case timeout

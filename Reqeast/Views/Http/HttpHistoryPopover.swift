@@ -38,8 +38,8 @@ struct HttpHistoryPopover: View {
             historyList(compact: true)
                 .navigationTitle("Request History")
                 .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { onDismiss?() }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button(role: .close) { onDismiss?() }
                     }
                 }
         }

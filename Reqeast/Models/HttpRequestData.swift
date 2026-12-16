@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 struct KeyValueEntry: Codable, Identifiable, Hashable {
     var id: UUID

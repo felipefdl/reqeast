@@ -12,6 +12,8 @@ struct ResizableDivider: View {
     var maxRatio: CGFloat = 0.85
     var tint: Color?
     var isLoading: Bool = false
+    /// False while the split is pinned to a fold, where dragging would move a pane across it.
+    var isResizable = true
 
     @State private var dragStartRatio: CGFloat?
 
@@ -38,7 +40,8 @@ struct ResizableDivider: View {
                     }
                     .onEnded { _ in
                         dragStartRatio = nil
-                    }
+                    },
+                isEnabled: isResizable
             )
             #if os(macOS)
             .pointerStyle(.rowResize)

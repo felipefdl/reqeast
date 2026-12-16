@@ -74,30 +74,30 @@ extension CloudSyncable {
     }
 }
 
-extension Project: CloudSyncable {
+extension Project: @MainActor CloudSyncable {
     static var syncRecordType: SyncRecordType { .project }
 }
 
-extension ProjectFolder: CloudSyncable {
+extension ProjectFolder: @MainActor CloudSyncable {
     static var syncRecordType: SyncRecordType { .projectFolder }
 }
 
-extension Request: CloudSyncable {
+extension Request: @MainActor CloudSyncable {
     static var syncRecordType: SyncRecordType { .request }
 }
 
-extension RequestFolder: CloudSyncable {
+extension RequestFolder: @MainActor CloudSyncable {
     static var syncRecordType: SyncRecordType { .requestFolder }
 }
 
-extension ApiEnvironment: CloudSyncable {
+extension ApiEnvironment: @MainActor CloudSyncable {
     static var syncRecordType: SyncRecordType { .apiEnvironment }
 }
 
-extension SpecDocument: CloudSyncable {
+extension SpecDocument: @MainActor CloudSyncable {
     static var syncRecordType: SyncRecordType { .specDocument }
 }
 
-extension ProtoBundle: CloudSyncable {
+extension ProtoBundle: @MainActor CloudSyncable {
     static var syncRecordType: SyncRecordType { .protoBundle }
 }

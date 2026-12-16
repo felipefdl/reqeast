@@ -1,11 +1,11 @@
 //
-//  PhoneProjectRow.swift
+//  ProjectButtonRow.swift
 //  Reqeast
 //
 
 import SwiftUI
 
-struct PhoneProjectRow: View {
+struct ProjectButtonRow: View {
     let project: Project
     @Bindable var store: ProjectStore
     @Binding var selectedProjectId: Project.ID?

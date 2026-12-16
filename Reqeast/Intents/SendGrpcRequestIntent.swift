@@ -5,13 +5,14 @@
 
 import AppIntents
 import Foundation
+import ReqeastCoreBindings
 
 struct SendGrpcRequestIntent: AppIntent {
-    static var title: LocalizedStringResource = "Send gRPC Request"
-    static var description = IntentDescription(
+    static let title: LocalizedStringResource = "Send gRPC Request"
+    static let description = IntentDescription(
         "Invoke a unary gRPC RPC from Reqeast and return the response JSON."
     )
-    static var openAppWhenRun: Bool = false
+    static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Project")
     var project: ProjectEntity

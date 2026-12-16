@@ -5,11 +5,12 @@
 
 import AppIntents
 import Foundation
+import ReqeastCoreBindings
 
 struct SendHttpRequestIntent: AppIntent {
-    static var title: LocalizedStringResource = "Send HTTP Request"
-    static var description = IntentDescription("Execute an HTTP request from Reqeast and return the response.")
-    static var openAppWhenRun: Bool = false
+    static let title: LocalizedStringResource = "Send HTTP Request"
+    static let description = IntentDescription("Execute an HTTP request from Reqeast and return the response.")
+    static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Project")
     var project: ProjectEntity

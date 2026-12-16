@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 

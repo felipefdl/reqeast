@@ -12,9 +12,13 @@ struct CloudSyncStatusButton: View {
     var body: some View {
         Button(action: handleTap) {
             CloudSyncStatusIcon(phase: state.phase)
+                #if os(macOS)
                 .labelStyle(.iconOnly)
+                #endif
         }
+        #if os(macOS)
         .buttonStyle(.glass)
+        #endif
         .help(helpText)
         .sheet(isPresented: $showingErrorSheet) {
             CloudSyncErrorSheet()

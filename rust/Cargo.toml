@@ -2,7 +2,7 @@
 name = "reqeast-core"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.88"
+rust-version = "1.100"
 license = "Apache-2.0"
 authors = ["Felipe Lima <felipefdl@reqeast.app>"]
 repository = "https://github.com/felipefdl/reqeast"
@@ -32,7 +32,7 @@ path = "uniffi-bindgen.rs"
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "multipart", "form", "stream", "http2", "gzip", "brotli", "deflate", "zstd"] }
 
 # Async runtime
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "sync", "time", "macros", "net", "io-util"] }
 
 # TLS for TCP connections
 tokio-rustls = "0.26.6"
@@ -42,7 +42,7 @@ tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink"] }
 
 # UniFFI for Swift bindings
-uniffi = { version = "0.32.2", features = ["cli"] }
+uniffi = { version = "0.33.0", features = ["cli"] }
 
 # jq filter
 jaq-core = "3.1.2"
@@ -54,49 +54,47 @@ thiserror = "2.0.21"
 
 # Spec import (OpenAPI ingress + normalization)
 # roas and roas-file-fetcher stay exact-pinned: roas is 0.x and breaks its public model between minor releases
-# (0.21 switched schema bounds to serde_json::Number), so upgrades are reviewed by hand.
-serde_json = { version = "1.0.154", features = ["preserve_order"] }
-roas = { version = "=0.21.0", default-features = false, features = ["v2", "v3_0", "v3_1", "v3_2"], optional = true }
-roas-file-fetcher = { version = "=0.1.5", default-features = false, features = ["yaml"], optional = true }
+# (0.23 made version conversions fallible, 0.24 reports unknown keys), so upgrades are reviewed by hand.
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+roas = { version = "=0.24.1", default-features = false, features = ["v2", "v3_0", "v3_1", "v3_2"], optional = true }
+roas-file-fetcher = { version = "=0.4.1", default-features = false, features = ["yaml"], optional = true }
 serde_yaml_ng = { version = "0.10.0", optional = true }
-indexmap = { version = "2.14.2", features = ["serde"], optional = true }
-sha2 = "0.11.1"
-url = { version = "2", optional = true }
+indexmap = { version = "2.15.0", features = ["serde"], optional = true }
+sha2 = "0.11.3"
+url = { version = "2.5.9", optional = true }
 
 # Logging
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
 
 # TLS
-rustls = "0.23.46"
+rustls = "0.23.49"
 x509-parser = "0.18"
-webpki-roots = "1.0.10"
+webpki-roots = "1.0.12"
 graphql-parser = { version = "0.4.1", optional = true }
 
 # gRPC client
-tonic = { version = "0.14.6", default-features = false, features = [
+tonic = { version = "0.14.11", default-features = false, features = [
   "transport", "tls-webpki-roots", "gzip"
 ] }
-tonic-prost = "0.14.6"
-tonic-reflection = "0.14.6"
-tonic-types = "0.14.6"
-prost = "0.14.4"
-prost-types = "0.14.4"
+tonic-prost = "0.14.11"
+tonic-reflection = "0.14.11"
+prost = "0.14.6"
+prost-types = "0.14.6"
 prost-reflect = { version = "0.16.5", features = ["serde", "miette"] }
 protox = { version = "0.10.0", default-features = true }
 tokio-stream = "0.1.19"
 include_dir = "0.7.4"
 
 [build-dependencies]
-prost-build = "0.14.4"
-tonic-prost-build = "0.14.6"
-uniffi = { version = "0.32.2", features = ["build"] }
+prost-build = "0.14.6"
+tonic-prost-build = "0.14.11"
 
 [dev-dependencies]
 criterion = { version = "0.8", features = ["html_reports"] }
-prost-build = "0.14.4"
-tonic-prost-build = "0.14.6"
-tonic = { version = "0.14.6", default-features = false, features = ["transport", "codegen", "router"] }
+prost-build = "0.14.6"
+tonic-prost-build = "0.14.11"
+tonic = { version = "0.14.11", default-features = false, features = ["transport", "codegen", "router"] }
 
 [[test]]
 name = "unary_test"

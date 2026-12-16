@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 struct StoredCookie: Codable, Identifiable, Hashable {
     var id: UUID

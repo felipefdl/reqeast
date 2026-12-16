@@ -6,6 +6,7 @@
 import CryptoKit
 import Foundation
 import os
+import ReqeastCoreBindings
 import zlib
 
 private let snapshotLogger = Logger(subsystem: "app.reqeast", category: "SpecSnapshot")

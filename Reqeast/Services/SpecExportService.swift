@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 enum SpecExportDestination: Hashable {
     case file(URL)
@@ -313,7 +314,8 @@ enum SpecExportService {
         return result.project
     }
 
-    @concurrent
+    /// Builds the export input on the main actor (it reads `ProjectStore`), then offloads
+    /// the Rust export and re-parse.
     private static func parseLocalExportProject(
         project: Project,
         store: ProjectStore,
@@ -326,17 +328,20 @@ enum SpecExportService {
         }
 
         let bytes = try await exportOnBackground(input: input, kind: kind, options: options)
-        let sourceHint = exportSourceHint(for: kind, options: options)
-        let result = try parseSpec(
+        return try await parseExportedProject(bytes: bytes, sourceHint: exportSourceHint(for: kind, options: options))
+    }
+
+    @concurrent
+    private static func parseExportedProject(bytes: Data, sourceHint: SpecSourceHint) async throws -> NormalizedProject {
+        try parseSpec(
             bytes: bytes,
             sourceHint: sourceHint,
             bundleEntryPath: nil,
             options: SpecParseOptions(enableSchemaSynthesis: false)
-        )
-        return result.project
+        ).project
     }
 
-    private static func sourceHint(for specLink: SpecLink, bytes: Data) -> SpecSourceHint {
+    nonisolated private static func sourceHint(for specLink: SpecLink, bytes: Data) -> SpecSourceHint {
         switch specLink.format {
         case .postman:
             return .postman

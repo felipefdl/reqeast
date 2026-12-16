@@ -4,8 +4,9 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
-class GrpcEventBridge: GrpcEventHandler {
+nonisolated final class GrpcEventBridge: GrpcEventHandler {
     private let store: GrpcSessionStore
 
     init(store: GrpcSessionStore) {

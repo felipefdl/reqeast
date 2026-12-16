@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 enum HttpRequestTab: String, CaseIterable, Codable {
@@ -37,13 +38,15 @@ struct HttpRequestTabs: View, RequestDataBindable {
     @Binding var selectedTab: HttpRequestTab
     let method: HttpMethod
     var isReadOnly: Bool = false
+    /// Keyboard up on a short height: the tab content moves up into the picker's place.
+    var hidesTabPicker = false
 
     @AppStorage("strictHttpMode") private var strictHttpMode: Bool = true
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private var httpData: HttpRequestData { readData() }
 
-    func readData() -> HttpRequestData {
+    func readData(from request: Request) -> HttpRequestData {
         request.httpData ?? HttpRequestData()
     }
 
@@ -57,11 +60,13 @@ struct HttpRequestTabs: View, RequestDataBindable {
 
     var body: some View {
         VStack(spacing: 0) {
-            tabPicker
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
+            if !hidesTabPicker {
+                tabPicker
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
 
-            Divider()
+                Divider()
+            }
 
             if tabNeedsFullExpansion {
                 tabContent

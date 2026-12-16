@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 enum SpecSyncCheckOutcome: Equatable {
     case upToDate
@@ -246,7 +247,7 @@ extension SpecSyncService {
         }
     }
 
-    private static func sourceHint(for specLink: SpecLink, bytes: Data) -> SpecSourceHint {
+    nonisolated private static func sourceHint(for specLink: SpecLink, bytes: Data) -> SpecSourceHint {
         switch specLink.format {
         case .postman:
             return .postman

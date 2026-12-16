@@ -7,7 +7,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 extension UTType {
-    static let reqeastExport = UTType(exportedAs: "app.reqeast.project-export", conformingTo: .json)
+    nonisolated static let reqeastExport = UTType(exportedAs: "app.reqeast.project-export", conformingTo: .json)
 }
 
 struct ExportDocument: Codable {

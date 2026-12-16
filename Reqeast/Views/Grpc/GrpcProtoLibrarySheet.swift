@@ -63,14 +63,28 @@ struct GrpcProtoLibrarySheet: View {
             .navigationTitle("Proto Library")
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Import") { beginImport() }
-                        .disabled(isImporting)
-                        .accessibilityIdentifier("grpc-proto-library-import")
-                }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .accessibilityIdentifier("grpc-proto-library-done")
+                    if hasPendingImport {
+                        Button(isImporting ? "Importing…" : "Import") {
+                            Task { await performImport() }
+                        }
+                        .disabled(!canCommitImport)
+                        .accessibilityIdentifier("grpc-proto-library-confirm-import")
+                    } else {
+                        Button("Import") { beginImport() }
+                            .disabled(isImporting)
+                            .accessibilityIdentifier("grpc-proto-library-import")
+                    }
+                }
+                ToolbarItem(placement: .cancellationAction) {
+                    if hasPendingImport {
+                        Button("Cancel") { resetPendingImport() }
+                            .disabled(isImporting)
+                            .accessibilityIdentifier("grpc-proto-library-cancel-import")
+                    } else {
+                        Button(role: .close) { dismiss() }
+                            .accessibilityIdentifier("grpc-proto-library-done")
+                    }
                 }
             }
             .modifier(ProtoLibrarySheetModifiers(parent: self))
@@ -88,17 +102,40 @@ struct GrpcProtoLibrarySheet: View {
         .padding(.vertical, 12)
     }
 
+    private var hasPendingImport: Bool { !pendingImportURLs.isEmpty }
+
+    private var canCommitImport: Bool {
+        !isImporting && !importName.trimmingCharacters(in: .whitespaces).isEmpty
+    }
+
+    /// One primary action at a time: Done/Import… for the library, Cancel/Import while a picked set
+    /// of files waits for its name and entry file.
     private var footer: some View {
         HStack {
-            Button("Done") { dismiss() }
-                .keyboardShortcut(.cancelAction)
-                .accessibilityIdentifier("grpc-proto-library-done")
-            Spacer()
-            Button("Import…") { beginImport() }
+            if hasPendingImport {
+                Button("Cancel") { resetPendingImport() }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(isImporting)
+                    .accessibilityIdentifier("grpc-proto-library-cancel-import")
+                Spacer()
+                Button(isImporting ? "Importing…" : "Import") {
+                    Task { await performImport() }
+                }
                 .buttonStyle(.glassProminent)
                 .keyboardShortcut(.defaultAction)
-                .disabled(isImporting)
-                .accessibilityIdentifier("grpc-proto-library-import")
+                .disabled(!canCommitImport)
+                .accessibilityIdentifier("grpc-proto-library-confirm-import")
+            } else {
+                Button("Done") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("grpc-proto-library-done")
+                Spacer()
+                Button("Import…") { beginImport() }
+                    .buttonStyle(.glassProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(isImporting)
+                    .accessibilityIdentifier("grpc-proto-library-import")
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -106,6 +143,10 @@ struct GrpcProtoLibrarySheet: View {
 
     @ViewBuilder
     private var sheetContent: some View {
+        if hasPendingImport {
+            importConfirmationSection
+        }
+
         if let importError {
             Text(importError.message)
                 .foregroundStyle(.red)
@@ -113,10 +154,12 @@ struct GrpcProtoLibrarySheet: View {
         }
 
         if bundles.isEmpty {
-            ContentUnavailableView {
-                Label("No Proto Bundles", systemImage: "doc.text")
-            } description: {
-                Text("Import .proto files to compile descriptors for gRPC requests.")
+            if !hasPendingImport {
+                ContentUnavailableView {
+                    Label("No Proto Bundles", systemImage: "doc.text")
+                } description: {
+                    Text("Import .proto files to compile descriptors for gRPC requests.")
+                }
             }
         } else {
             VStack(alignment: .leading, spacing: 8) {
@@ -124,10 +167,6 @@ struct GrpcProtoLibrarySheet: View {
                     bundleRow(bundle)
                 }
             }
-        }
-
-        if !pendingImportURLs.isEmpty {
-            importConfirmationSection
         }
     }
 
@@ -194,19 +233,8 @@ struct GrpcProtoLibrarySheet: View {
                 }
             }
             .tint(.primary)
-
-            HStack {
-                Button("Cancel") { resetPendingImport() }
-                    .buttonStyle(.glass)
-                Spacer()
-                Button(isImporting ? "Importing…" : "Import") {
-                    Task { await performImport() }
-                }
-                .buttonStyle(.glassProminent)
-                .disabled(isImporting || importName.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
         }
-        .padding(.top, 8)
+        .padding(.bottom, 8)
     }
 
     func beginImport() {

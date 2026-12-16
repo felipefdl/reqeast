@@ -4,10 +4,11 @@
 //
 
 import Foundation
+import Synchronization
 import Testing
 @testable import Reqeast
 
-@Suite("GitSpecSourceService", .serialized)
+@Suite("GitSpecSourceService", .serialized, .processWideOverrides)
 @MainActor
 struct GitSpecSourceServiceTests {
 
@@ -132,14 +133,15 @@ struct GitSpecSourceServiceTests {
             tokenKey: nil
         )
 
-        var capturedRequest: URLRequest?
+        let requestBox = Mutex<URLRequest?>(nil)
         let service = makeMockFetchService { request in
-            capturedRequest = request
+            requestBox.withLock { $0 = request }
             return mockOKResponse(for: request, body: Data("openapi: 3.1.0".utf8))
         }
 
         _ = try await fetchProviderSpec(using: service, gitRef: gitRef)
 
+        let capturedRequest = requestBox.withLock { $0 }
         #expect(capturedRequest?.value(forHTTPHeaderField: "Accept") == "application/vnd.github.raw")
         #expect(capturedRequest?.value(forHTTPHeaderField: "Host") == "api.github.com")
         #expect(capturedRequest?.url?.path == "/repos/acme/api/contents/openapi.yaml")
@@ -161,13 +163,14 @@ struct GitSpecSourceServiceTests {
             tokenKey: tokenKey
         )
 
-        var capturedRequest: URLRequest?
+        let requestBox = Mutex<URLRequest?>(nil)
         let service = makeMockFetchService { request in
-            capturedRequest = request
+            requestBox.withLock { $0 = request }
             return mockOKResponse(for: request)
         }
 
         _ = try await fetchProviderSpec(using: service, gitRef: gitRef)
+        let capturedRequest = requestBox.withLock { $0 }
         #expect(capturedRequest?.value(forHTTPHeaderField: "Authorization") == "Bearer ghp_test_token")
     }
 
@@ -182,7 +185,7 @@ struct GitSpecSourceServiceTests {
             tokenKey: nil
         )
 
-        var capturedRequest: URLRequest?
+        let requestBox = Mutex<URLRequest?>(nil)
         let service = makeMockFetchService(
             resolver: MockHostResolver(mapping: ["github.example.com": ["10.0.0.5"]]),
             trustedHostPolicy: FixedTrustedHostPolicy(
@@ -190,13 +193,14 @@ struct GitSpecSourceServiceTests {
                 privateIPHosts: ["github.example.com"]
             ),
             handler: { request in
-                capturedRequest = request
+                requestBox.withLock { $0 = request }
                 return mockOKResponse(for: request, body: Data("openapi: 3.1.0".utf8))
             }
         )
 
         _ = try await fetchProviderSpec(using: service, gitRef: gitRef)
 
+        let capturedRequest = requestBox.withLock { $0 }
         #expect(capturedRequest?.value(forHTTPHeaderField: "Host") == "github.example.com")
         #expect(capturedRequest?.url?.path == "/api/v3/repos/acme/api/contents/openapi.yaml")
         #expect(capturedRequest?.url?.query == "ref=main")
@@ -239,14 +243,14 @@ struct GitSpecSourceServiceTests {
             sourceURL: "https://raw.githubusercontent.com/acme/api/main/openapi.yaml"
         )
 
-        var capturedHostHeader: String?
+        let hostHeaderBox = Mutex<String?>(nil)
         let service = makeMockFetchService { request in
-            capturedHostHeader = request.value(forHTTPHeaderField: "Host")
+            hostHeaderBox.withLock { $0 = request.value(forHTTPHeaderField: "Host") }
             return mockOKResponse(for: request, body: Data("openapi: 3.1.0".utf8))
         }
 
         _ = try await fetchLinkedSpec(using: service, specLink: specLink, projectId: UUID())
-        #expect(capturedHostHeader == "raw.githubusercontent.com")
+        #expect(hostHeaderBox.withLock { $0 } == "raw.githubusercontent.com")
     }
 
     // MARK: - Helpers
@@ -311,7 +315,7 @@ nonisolated private func mockOKResponse(for request: URLRequest, body: Data = Da
     return (response, body)
 }
 
-private final class MockURLProtocol: URLProtocol, @unchecked Sendable {
+private nonisolated final class MockURLProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
 
     override class func canInit(with request: URLRequest) -> Bool { true }

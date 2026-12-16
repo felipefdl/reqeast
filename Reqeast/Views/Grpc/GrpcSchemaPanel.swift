@@ -29,7 +29,7 @@ struct GrpcSchemaPanel: View, RequestDataBindable {
         return store.protoBundle(id: id)
     }
 
-    func readData() -> GrpcRequestData {
+    func readData(from request: Request) -> GrpcRequestData {
         request.grpcData ?? GrpcRequestData()
     }
 
@@ -208,10 +208,10 @@ struct GrpcSchemaPanel: View, RequestDataBindable {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showingSaveSheet = false }
+                    Button(role: .cancel) { showingSaveSheet = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
+                    Button("Save", systemImage: "checkmark", role: .confirm) {
                         onSaveDescriptors(saveBundleName.trimmingCharacters(in: .whitespaces))
                         showingSaveSheet = false
                     }

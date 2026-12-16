@@ -5,11 +5,12 @@
 
 import AppIntents
 import Foundation
+import ReqeastCoreBindings
 
 struct SendWebSocketMessageIntent: AppIntent {
-    static var title: LocalizedStringResource = "Send WebSocket Message"
-    static var description = IntentDescription("Send a message over WebSocket from Reqeast and return the response.")
-    static var openAppWhenRun: Bool = false
+    static let title: LocalizedStringResource = "Send WebSocket Message"
+    static let description = IntentDescription("Send a message over WebSocket from Reqeast and return the response.")
+    static let supportedModes: IntentModes = .background
 
     @Parameter(title: "Project")
     var project: ProjectEntity

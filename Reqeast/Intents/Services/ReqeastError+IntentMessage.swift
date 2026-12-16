@@ -3,6 +3,8 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
+
 extension ReqeastError {
     var intentMessage: String {
         switch self {

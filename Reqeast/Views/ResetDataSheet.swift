@@ -83,7 +83,7 @@ struct ResetDataSheet: View {
             .toolbarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(hasFailures ? "Close" : "Cancel") { dismiss() }
+                    Button(role: hasFailures ? .close : .cancel) { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(hasFailures ? "Retry" : "Reset All Data", action: performReset)

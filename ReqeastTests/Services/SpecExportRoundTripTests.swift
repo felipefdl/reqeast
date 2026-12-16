@@ -4,15 +4,16 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 
-private enum RoundTripFixtures {
+private nonisolated enum RoundTripFixtures {
     static let petstore = ["petstore-2.0", "petstore-3.0", "petstore-3.1"]
     static let postman = ["postman-nested", "postman-vars"]
 }
 
-@Suite("SpecExportRoundTrip", .serialized)
+@Suite("SpecExportRoundTrip", .serialized, .processWideOverrides)
 struct SpecExportRoundTripTests {
 
     static let fixturesDirectory: URL = {

@@ -5,6 +5,7 @@
 
 import Foundation
 import os
+import ReqeastCoreBindings
 
 private let specImportLogger = Logger(subsystem: "app.reqeast", category: "SpecImport")
 
@@ -141,6 +142,10 @@ enum SpecImportService {
             parseResult,
             projectId: projectId,
             options: options
+        )
+        mapped.environments = SpecImportMapper.resolvingRelativeServers(
+            in: mapped.environments,
+            sourceURL: request.sourceURL
         )
 
         let iconCandidates = await ProjectIconResolver.candidateURLs(

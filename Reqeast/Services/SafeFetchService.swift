@@ -110,7 +110,7 @@ nonisolated struct SystemHostResolver: HostResolving {
             NI_NUMERICHOST
         )
         guard result == 0 else { return nil }
-        let raw = String(cString: hostBuffer)
+        let raw = String(decoding: hostBuffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
         if let percent = raw.firstIndex(of: "%") {
             return String(raw[..<percent])
         }
@@ -200,7 +200,7 @@ enum IPAddressBlocklist {
 
 // MARK: - Pinned Transport (NWConnection + TLS SNI)
 
-private enum PinnedRequestKeys {
+private nonisolated enum PinnedRequestKeys {
     static let pinnedIP = "SafeFetchPinnedIP"
     static let originalHost = "SafeFetchOriginalHost"
 }
@@ -373,10 +373,17 @@ private nonisolated enum PinnedHTTPClient {
                 headerFields[name] = value
             }
 
+            // Header names are case-insensitive; servers send `content-length` as often as `Content-Length`.
+            let headerValue: (String) -> String? = { name in
+                headerFields.first { $0.key.caseInsensitiveCompare(name) == .orderedSame }?.value
+            }
+
             let bodyStart = headerRange.upperBound
             var body = Data(buffer[bodyStart...])
 
-            if let contentLengthValue = headerFields["Content-Length"],
+            if headerValue("Transfer-Encoding")?.lowercased().contains("chunked") == true {
+                body = try ChunkedTransferDecoding.decode(body)
+            } else if let contentLengthValue = headerValue("Content-Length"),
                let contentLength = Int(contentLengthValue) {
                 if contentLength > maxBodyBytes {
                     throw SafeFetchError.responseTooLarge
@@ -580,7 +587,7 @@ private nonisolated final class SafeFetchSessionDelegate: NSObject, URLSessionDa
 
 // MARK: - Limits
 
-enum SafeFetchLimits {
+nonisolated enum SafeFetchLimits {
     static let maxBodyBytes = 5 * 1024 * 1024
     static let maxRedirects = 3
 }

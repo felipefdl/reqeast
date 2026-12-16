@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
 enum CSharpHttpClientGenerator {
     static func generate(_ request: ResolvedHttpRequest) -> String {

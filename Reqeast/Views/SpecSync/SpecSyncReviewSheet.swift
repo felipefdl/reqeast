@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct SpecSyncReviewContext: Identifiable {
@@ -77,12 +78,12 @@ struct SpecSyncReviewSheet: View {
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                        Button(role: .cancel) { dismiss() }
                             .disabled(isApplying)
                             .accessibilityIdentifier(SpecSyncAccessibility.cancelButton)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Apply") { applyChanges() }
+                        Button("Apply", systemImage: "checkmark", role: .confirm) { applyChanges() }
                             .disabled(!canApply)
                             .accessibilityIdentifier(SpecSyncAccessibility.applyButton)
                     }

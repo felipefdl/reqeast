@@ -72,10 +72,12 @@ struct ImportRequestSheet: View {
                 .toolbarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { dismiss() }
+                        Button(role: .cancel) { dismiss() }
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        importButton
+                        Button("Import", systemImage: "checkmark", role: .confirm) { performImport() }
+                            .keyboardShortcut(.return, modifiers: .command)
+                            .disabled(isImportDisabled)
                     }
                 }
         }
@@ -173,7 +175,11 @@ struct ImportRequestSheet: View {
         Button("Import") { performImport() }
             .buttonStyle(.glassProminent)
             .keyboardShortcut(.return, modifiers: .command)
-            .disabled(inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isAiParsing)
+            .disabled(isImportDisabled)
+    }
+
+    private var isImportDisabled: Bool {
+        inputText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isAiParsing
     }
 
     // MARK: - Actions

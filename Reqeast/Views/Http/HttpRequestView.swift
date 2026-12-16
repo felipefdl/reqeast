@@ -21,7 +21,35 @@ struct HttpRequestFullView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var isKeyboardVisible = false
     @State private var savedSplitRatio: CGFloat?
+    @State private var fold: ClosedRange<CGFloat>?
+    /// Keyboard up on a short height (iPhone or the Duo outer display in landscape).
+    @State private var isKeyboardCramped = false
     #endif
+
+    #if !os(macOS)
+    /// Compact width with the keyboard up shows one pane, which ends at the keyboard so the
+    /// focused field can scroll into view. Regular width keeps the split under the keyboard.
+    private var respectsKeyboard: Bool {
+        isKeyboardVisible && horizontalSizeClass == .compact
+    }
+
+    /// The URL bar leaves while a response field is edited, or on a cramped height while any
+    /// field other than the URL is edited.
+    private var hidesUrlBar: Bool {
+        guard respectsKeyboard else { return false }
+        let ui = UIStateStore.shared
+        return ui.isResponseFieldFocused || (isKeyboardCramped && !ui.isUrlFieldFocused)
+    }
+    #endif
+
+    private var hidesTabPicker: Bool {
+        #if os(macOS)
+        false
+        #else
+        let ui = UIStateStore.shared
+        return respectsKeyboard && isKeyboardCramped && !ui.isUrlFieldFocused && !ui.isResponseFieldFocused
+        #endif
+    }
 
     init(store: ProjectStore, request: Request) {
         self.store = store
@@ -74,10 +102,10 @@ struct HttpRequestFullView: View {
                 focusTrigger: $urlFieldFocusTrigger,
                 isReadOnly: isSpecReadOnly
             )
-                .frame(height: isKeyboardVisible && horizontalSizeClass == .compact && UIStateStore.shared.isResponseFieldFocused ? 0 : nil)
+                .frame(height: hidesUrlBar ? 0 : nil)
                 .clipped()
             Divider()
-                .frame(height: isKeyboardVisible && horizontalSizeClass == .compact && UIStateStore.shared.isResponseFieldFocused ? 0 : nil)
+                .frame(height: hidesUrlBar ? 0 : nil)
                 .clipped()
             #endif
 
@@ -88,6 +116,9 @@ struct HttpRequestFullView: View {
                 } action: { newHeight in
                     totalHeight = newHeight
                 }
+                #if !os(macOS)
+                .onHorizontalFoldChange { fold = $0 }
+                #endif
                 .overlay {
                     if totalHeight > 0 {
                         #if os(macOS)
@@ -108,10 +139,17 @@ struct HttpRequestFullView: View {
                             #endif
                         }()
                         let showDivider = !hideResponse && !hideRequest
-                        let contentH = max(0, totalHeight - (showDivider ? dividerH : 0))
+                        #if os(macOS)
+                        let pinnedFold: ClosedRange<CGFloat>? = nil
+                        #else
+                        // A fold across the split (laptop pose) pins the divider to it, one pane per side.
+                        let pinnedFold = showDivider ? fold : nil
+                        #endif
+                        let gapH = pinnedFold.map { $0.upperBound - $0.lowerBound } ?? dividerH
+                        let contentH = max(0, totalHeight - (showDivider ? gapH : 0))
                         let requestHeight: CGFloat = {
                             if hideRequest { return 0 }
-                            let raw = hideResponse ? contentH : contentH * splitRatio
+                            let raw = pinnedFold?.lowerBound ?? (hideResponse ? contentH : contentH * splitRatio)
                             return (raw.isFinite && raw > 0) ? raw : 0
                         }()
                         let responseHeight: CGFloat = {
@@ -128,13 +166,21 @@ struct HttpRequestFullView: View {
                                 sessionStore: sessionStore,
                                 selectedTab: $selectedTab,
                                 method: httpData.method,
-                                isReadOnly: isSpecReadOnly
+                                isReadOnly: isSpecReadOnly,
+                                hidesTabPicker: hidesTabPicker
                             )
                                 .frame(height: requestHeight)
                                 .clipped()
 
                             if showDivider {
-                                ResizableDivider(splitRatio: $splitRatio, totalHeight: totalHeight, tint: execution.response?.statusColor, isLoading: execution.isLoading)
+                                ResizableDivider(
+                                    splitRatio: $splitRatio,
+                                    totalHeight: totalHeight,
+                                    tint: execution.response?.statusColor,
+                                    isLoading: execution.isLoading,
+                                    isResizable: pinnedFold == nil
+                                )
+                                .frame(height: gapH)
                             }
 
                             if !hideResponse {
@@ -154,7 +200,8 @@ struct HttpRequestFullView: View {
         .scrollEdgeEffectStyle(.soft, for: .all)
         #if !os(macOS)
         .ignoresSafeArea(.container, edges: .bottom)
-        .ignoresSafeArea(.keyboard)
+        .ignoresSafeArea(.keyboard, edges: respectsKeyboard ? [] : .all)
+        .keyboardCramped($isKeyboardCramped)
         #endif
         .onAppear {
             sessionStore.loadHistoryIfNeeded(for: request.id)

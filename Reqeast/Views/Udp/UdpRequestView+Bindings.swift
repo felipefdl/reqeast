@@ -8,11 +8,9 @@ import SwiftUI
 extension UdpRequestFullView {
     var portBinding: Binding<String> {
         Binding(
-            get: { String(udpData.port) },
+            get: { udpData.port == 0 ? "" : String(udpData.port) },
             set: { newValue in
-                if let port = Int(newValue) {
-                    updateData { $0.port = port }
-                }
+                updateData { $0.port = SocketPort.parse(newValue) }
             }
         )
     }

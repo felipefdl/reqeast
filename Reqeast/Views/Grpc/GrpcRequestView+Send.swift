@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 extension GrpcRequestFullView {
@@ -23,17 +24,12 @@ extension GrpcRequestFullView {
         descriptorLoadError = nil
         let data = readData()
 
-        guard let bundleId = data.protoBundleId else {
-            descriptorLoadError = RequestError.from(
-                message: "Select a proto bundle before sending.",
-                kind: .invalidConfig
-            )
-            return
-        }
+        // No bundle chosen yet: the view shows a hint banner and keeps Send disabled.
+        guard let bundleId = data.protoBundleId else { return }
 
         guard store.isGrpcProtoReady(protoBundleId: bundleId) else {
             descriptorLoadError = RequestError.from(
-                message: "Proto descriptors are unavailable on this device.",
+                message: String(localized: "Proto descriptors are unavailable on this device."),
                 kind: .invalidConfig
             )
             return
@@ -44,7 +40,7 @@ extension GrpcRequestFullView {
             bundleId: bundleId
         ) else {
             descriptorLoadError = RequestError.from(
-                message: "Failed to load descriptor bytes for the selected bundle.",
+                message: String(localized: "Failed to load descriptor bytes for the selected bundle."),
                 kind: .invalidConfig
             )
             return
@@ -138,7 +134,7 @@ extension GrpcRequestFullView {
         let payload = substitutedRequestPayload()
         guard payload.isHex else { return nil }
         if payload.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return RequestError.from(message: "Hex body is empty.", kind: .invalidConfig)
+            return RequestError.from(message: String(localized: "Hex body is empty."), kind: .invalidConfig)
         }
         do {
             _ = try await GrpcService.parseHexBody(payload.body)

@@ -49,16 +49,8 @@ struct RequestFolderRow: View {
     private var folderContent: some View {
         DisclosureGroup(isExpanded: isExpanded) {
             ForEach(folderRequests) { request in
-                if isPhone {
-                    NavigationLink {
-                        RequestEditorView(store: store, requestId: request.id)
-                            .navigationTitle(request.name)
-                            #if !os(macOS)
-                            .toolbarTitleDisplayMode(.inline)
-                            #endif
-                    } label: {
-                        RequestRowView(request: request)
-                    }
+                RequestRowView(request: request)
+                    .tag(request.id)
                     .contextMenu {
                         RequestContextMenu(
                             store: store,
@@ -69,20 +61,6 @@ struct RequestFolderRow: View {
                             onAutoRename: { onAutoRenameRequest(request) }
                         )
                     }
-                } else {
-                    RequestRowView(request: request)
-                        .tag(request.id)
-                        .contextMenu {
-                            RequestContextMenu(
-                                store: store,
-                                request: request,
-                                selectedRequestId: $selectedRequestId,
-                                folders: folders,
-                                onRename: { onRenameRequest(request) },
-                                onAutoRename: { onAutoRenameRequest(request) }
-                            )
-                        }
-                }
             }
         } label: {
             folderLabel

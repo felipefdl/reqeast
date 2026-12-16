@@ -4,10 +4,11 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import Testing
 @testable import Reqeast
 
-@Suite("SpecExportService", .serialized)
+@Suite("SpecExportService", .serialized, .processWideOverrides)
 struct SpecExportServiceTests {
 
     static let fixturesDirectory: URL = {

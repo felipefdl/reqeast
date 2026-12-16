@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct HttpUrlBar: View, RequestDataBindable {
@@ -41,6 +42,9 @@ struct HttpUrlBar: View, RequestDataBindable {
         .padding(12)
         .onChange(of: focusTrigger) {
             isUrlFocused = true
+        }
+        .onChange(of: isUrlFocused) {
+            UIStateStore.shared.isUrlFieldFocused = isUrlFocused
         }
     }
 
@@ -134,7 +138,7 @@ struct HttpUrlBar: View, RequestDataBindable {
 
     private var httpData: HttpRequestData { readData() }
 
-    func readData() -> HttpRequestData {
+    func readData(from request: Request) -> HttpRequestData {
         request.httpData ?? HttpRequestData()
     }
 

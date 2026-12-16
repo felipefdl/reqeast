@@ -11,6 +11,11 @@ OUTPUT_DIR="$PROJECT_DIR/ReqeastCore"
 XCFRAMEWORK_DIR="$OUTPUT_DIR/reqeast_core.xcframework"
 MACOS_ONLY="${MACOS_ONLY:-0}"
 
+# Match the app's minimum OS (macOS/iOS 26.0) so rustc and cc-built C deps
+# (aws-lc, zstd, ...) don't target the host SDK version and trigger ld warnings.
+export MACOSX_DEPLOYMENT_TARGET=26.0
+export IPHONEOS_DEPLOYMENT_TARGET=26.0
+
 echo "=== Reqeast Core Rust Library Builder ==="
 if [ "$MACOS_ONLY" = "1" ]; then
     echo "Mode: MACOS_ONLY (arm64 darwin, for CI/CodeQL)"

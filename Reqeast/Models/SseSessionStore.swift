@@ -4,8 +4,9 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 
-class SseEventBridge: SseEventHandler {
+nonisolated final class SseEventBridge: SseEventHandler {
     private let store: SseSessionStore
 
     init(store: SseSessionStore) {
@@ -14,7 +15,7 @@ class SseEventBridge: SseEventHandler {
 
     func onEvent(event: SseEvent) {
         Task { @MainActor in
-            self.store.handleEvent(event)
+            self.store.handleEvent(event, from: self)
         }
     }
 }
@@ -30,6 +31,9 @@ class SseSessionStore {
     var unreadCount: Int = 0
 
     private var client: SseClient?
+    /// The bridge of the session in progress. Events from an earlier one (the user disconnected or
+    /// reconnected before they arrived) are dropped.
+    private var bridge: SseEventBridge?
 
     func markRead() {
         unreadCount = 0
@@ -56,9 +60,11 @@ class SseSessionStore {
             )
 
             let bridge = SseEventBridge(store: self)
+            self.bridge = bridge
             try sseClient.connect(config: config, handler: bridge)
         } catch {
             isConnecting = false
+            bridge = nil
             let reqError = RequestError.from(error)
             events.append(.system(String(localized: "Connection failed: \(reqError.message)")))
             self.error = reqError
@@ -71,6 +77,7 @@ class SseSessionStore {
             try? client.disconnect()
         }
         client = nil
+        bridge = nil
         isConnected = false
         isConnecting = false
         events.append(.system(String(localized: "Disconnected")))
@@ -82,6 +89,11 @@ class SseSessionStore {
     }
 
     // MARK: - Event Handling
+
+    func handleEvent(_ event: SseEvent, from source: SseEventBridge) {
+        guard source === bridge else { return }
+        handleEvent(event)
+    }
 
     func handleEvent(_ event: SseEvent) {
         switch event {
@@ -105,6 +117,7 @@ class SseSessionStore {
             isConnected = false
             isConnecting = false
             client = nil
+            bridge = nil
             events.append(.system(String(localized: "Disconnected: \(reason)")))
 
 
@@ -112,6 +125,7 @@ class SseSessionStore {
             isConnected = false
             isConnecting = false
             client = nil
+            bridge = nil
             error = RequestError.from(message: errorMsg, kind: .sseError)
             events.append(.system(String(localized: "Error: \(errorMsg)")))
 

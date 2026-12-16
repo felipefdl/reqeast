@@ -1,6 +1,9 @@
 mod fixture_server;
 
-use reqeast_core::{GrpcConfig, GrpcRpcKind, KeyValuePair, compile_proto_bundle, invoke_unary};
+use reqeast_core::{
+  GrpcConfig, GrpcReflectionConfig, GrpcRpcKind, KeyValuePair, compile_proto_bundle, fetch_reflection_descriptors,
+  invoke_unary, list_grpc_services,
+};
 
 #[test]
 fn invoke_unary_smoke_against_fixture_server() {
@@ -41,4 +44,24 @@ fn invoke_unary_smoke_against_fixture_server() {
     "expected request name echoed in JSON, got {}",
     response.response_json
   );
+}
+
+#[test]
+fn reflection_resolves_imports_the_server_omits() {
+  let (addr, _server) = fixture_server::spawn();
+
+  let descriptors = fetch_reflection_descriptors(GrpcReflectionConfig {
+    authority: addr.to_string(),
+    use_tls: false,
+    allow_insecure_tls: false,
+    timeout_secs: 10,
+  })
+  .expect("reflection descriptors with google/protobuf/timestamp.proto import");
+
+  let services = list_grpc_services(&descriptors).expect("list services");
+  let greeter = services
+    .iter()
+    .find(|service| service.name == "helloworld.Greeter")
+    .expect("Greeter service");
+  assert!(greeter.methods.iter().any(|method| method.name == "SayHello"));
 }

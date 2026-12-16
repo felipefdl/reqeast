@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 struct WebSocketRequestFullView: View, RequestDataBindable {
@@ -11,6 +12,19 @@ struct WebSocketRequestFullView: View, RequestDataBindable {
 
     @State private var messageInput = ""
     @State private var urlFocusTrigger = false
+    @FocusState private var isMessageFocused: Bool
+    #if !os(macOS)
+    /// Keyboard up on a short height: the composer moves up under the navigation bar.
+    @State private var isKeyboardCramped = false
+    #endif
+
+    private var hidesConnectionBar: Bool {
+        #if os(macOS)
+        false
+        #else
+        isKeyboardCramped && isMessageFocused
+        #endif
+    }
 
     private var sessionStore: WebSocketSessionStore {
         SessionRegistry.shared.wsSession(for: request.id)
@@ -18,7 +32,7 @@ struct WebSocketRequestFullView: View, RequestDataBindable {
 
     private var wsData: WebSocketRequestData { readData() }
 
-    func readData() -> WebSocketRequestData {
+    func readData(from request: Request) -> WebSocketRequestData {
         request.webSocketData ?? WebSocketRequestData()
     }
 
@@ -28,14 +42,16 @@ struct WebSocketRequestFullView: View, RequestDataBindable {
 
     var body: some View {
         VStack(spacing: 0) {
-            WebSocketConnectionBar(
-                store: store,
-                request: request,
-                sessionStore: sessionStore,
-                focusTrigger: $urlFocusTrigger
-            )
+            if !hidesConnectionBar {
+                WebSocketConnectionBar(
+                    store: store,
+                    request: request,
+                    sessionStore: sessionStore,
+                    focusTrigger: $urlFocusTrigger
+                )
 
-            Divider()
+                Divider()
+            }
 
             messageInputBar
 
@@ -51,6 +67,7 @@ struct WebSocketRequestFullView: View, RequestDataBindable {
         .scrollEdgeEffectStyle(.soft, for: .top)
         #if !os(macOS)
         .keyboardDismissToolbar()
+        .keyboardCramped($isKeyboardCramped)
         #endif
         #if os(macOS)
         .focusedSceneValue(\.sendOrConnect, {
@@ -90,6 +107,7 @@ struct WebSocketRequestFullView: View, RequestDataBindable {
                 .textFieldStyle(.roundedBorder)
                 .font(.system(.body, design: .monospaced))
                 .onSubmit { sendMessage() }
+                .focused($isMessageFocused)
                 .devTextInput()
 
             MessageHistoryButton(
@@ -130,6 +148,12 @@ struct WebSocketRequestFullView: View, RequestDataBindable {
 
     private func sendMessage() {
         guard !messageInput.isEmpty else { return }
+        // Without a connection the store logs "Not connected"; keep the draft so it can be sent
+        // once connected.
+        guard sessionStore.isConnected else {
+            sessionStore.sendText(messageInput, encoding: wsData.encoding)
+            return
+        }
         updateData { data in
             MessageHistoryEntry.record(text: messageInput, encoding: wsData.encoding, in: &data.messageHistory)
         }

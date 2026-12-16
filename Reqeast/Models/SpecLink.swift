@@ -5,7 +5,7 @@
 
 import Foundation
 
-enum SpecFormat: String, Codable, Hashable {
+nonisolated enum SpecFormat: String, Codable, Hashable {
     case openapi
     case postman
     case insomnia

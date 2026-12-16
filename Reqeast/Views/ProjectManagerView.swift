@@ -21,6 +21,9 @@ struct ProjectManagerView: View {
     @State private var showingExportAll = false
     @State private var pendingBundleImport: ImportBundleResult?
     @State private var specExportTarget: SpecExportTarget?
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    #endif
 
     private var selectedProject: Project? {
         guard let selectedProjectId else { return nil }
@@ -66,39 +69,14 @@ struct ProjectManagerView: View {
             ))
     }
 
+    /// One `NavigationSplitView` on every size: it shows the request list beside the editor in
+    /// regular width (iPad, the iPhone Duo inner display) and collapses to one column in compact
+    /// width (iPhone, the Duo outer display), keeping selection and editor state as it changes.
     @ViewBuilder
     private var mainContent: some View {
-        #if !os(macOS)
-        if isPhone {
-            NavigationStack {
-                ProjectSidebarView(
-                    store: store,
-                    selectedProjectId: $selectedProjectId,
-                    onNewProject: addProject,
-                    onShowSettings: { showingSettings = true },
-                    onImportSpec: { showingSpecImport = true },
-                    onImportProject: { showingFilePicker = true },
-                    onExportProject: { project in projectToExport = project },
-                    onExportSpec: presentSpecExport
-                )
-                .navigationDestination(item: $selectedProjectId) { projectId in
-                    if let project = store.projects.first(where: { $0.id == projectId && $0.deletedAt == nil }) {
-                        RequestListView(
-                            store: store,
-                            project: project,
-                            selectedRequestId: $selectedRequestId
-                        )
-                    } else {
-                        Color.clear
-                    }
-                }
-            }
-            .onChange(of: selectedProjectId) { _, _ in
-                selectedRequestId = nil
-            }
-        } else {
-            splitContent
-        }
+        #if os(iOS)
+        splitContent
+            .environment(\.isSplitViewCollapsed, horizontalSizeClass == .compact)
         #else
         splitContent
         #endif
@@ -119,7 +97,9 @@ struct ProjectManagerView: View {
                 onNewProject: addProject,
                 onExportSpec: presentSpecExport
             )
+            #if os(macOS)
             .navigationSplitViewColumnWidth(min: 200, ideal: 290, max: 400)
+            #endif
         } detail: {
             // NavigationStack is required for detail `.navigationTitle` to appear in the
             // macOS title bar after the toolbar chips (references/mac-1: lights → chips → "Reqeast").

@@ -3,6 +3,7 @@
 //  Reqeast
 //
 
+import ReqeastCoreBindings
 import SwiftUI
 
 private enum GrpcResponseDisplayMode: String, CaseIterable {

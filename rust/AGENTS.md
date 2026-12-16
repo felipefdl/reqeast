@@ -27,7 +27,7 @@ just rebuild             # clean-rust + build-rust
 
 ## Conventions
 
-- **Edition / toolchain**: Rust 2024, `rust-version = "1.88"`. Use latest stable idioms.
+- **Edition / toolchain**: Rust 2024, `rust-version = "1.100"`. Use latest stable idioms.
 - **Formatting**: `rustfmt.toml` — 120 cols, 2-space indent.
 - **File size**: Keep modules ~150 lines; split by responsibility (`mod.rs` + subfiles). `normalize.rs` is the known exception.
 - **Errors**: `thiserror` + `#[derive(uniffi::Error)]`. Networking uses `ReqeastError`; spec import uses `SpecImportError` / `SpecExportError`.
@@ -153,7 +153,7 @@ bytes + SpecSourceHint + optional bundle_entry_path
 - `diff_spec(old, new, bindings, options)` — compares normalized IR; `is_conflict` always `false` from Rust (Swift sets after snapshot compare).
 - **Export**: `export_openapi` / `export_postman` from `ExportProjectInput`; `export_input_from_normalized` bridges normalized IR → export input (same defaults as Swift `SpecImportMapper`).
 
-**Dependencies**: `roas =0.17.2`, `roas-file-fetcher =0.1.1`, `serde_yaml_ng`, `indexmap` (preserve_order), `sha2`, `graphql-parser`. Pin versions when touching OpenAPI parsing.
+**Dependencies**: `roas =0.24.1`, `roas-file-fetcher =0.4.1`, `serde_yaml_ng`, `indexmap` (preserve_order), `sha2`, `graphql-parser`. Pin versions when touching OpenAPI parsing.
 
 ## Adding or changing APIs
 

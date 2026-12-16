@@ -53,7 +53,7 @@ struct MessageHistoryButton: View {
                         .foregroundStyle(.red)
                     }
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { showingPopover = false }
+                        Button(role: .close) { showingPopover = false }
                     }
                 }
         }

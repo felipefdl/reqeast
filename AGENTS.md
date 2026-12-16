@@ -12,7 +12,7 @@ Root public files: `README.md` (logo, sections, footer), `LICENSE.md` (Apache-2.
 - **iOS/iPadOS**: 26.0+
 - **Xcode**: 26.4+
 - **Swift**: 6.3+
-- **Rust**: 1.88.0+ (edition 2024)
+- **Rust**: 1.100+ (edition 2024)
 - **cargo-bundle-licenses**: Open source license attribution
 
 ## Latest Versions Policy
@@ -103,6 +103,7 @@ See [`rust/AGENTS.md`](rust/AGENTS.md). Summary: edition 2024, clippy `-D warnin
 
 - Proc-macro mode only. No UDL. Never hand-edit `Reqeast/Services/reqeast_core.swift` or `ReqeastCore/`.
 - After Rust API changes: `just build-rust`, sync bindings to `Reqeast/Services/`.
+- `reqeast_core.swift` compiles in the `ReqeastCoreBindings` static framework target (default isolation `nonisolated`, links `reqeast_core.xcframework`), not the app target, so `@concurrent` code can call the synchronous FFI off the main actor. Files using FFI types need `import ReqeastCoreBindings`.
 
 ## Error Handling
 
@@ -156,6 +157,7 @@ Manual: `cd rust && ./build-xcframework.sh`, then build in Xcode.
 | Multi collage iPad bezel (Mac/iPhone **03**) | `iPad Pro 11-inch (M5)` | `raw/ipad11/` (~1.45) |
 | iPhone | `iPhone 17 Pro Max` | `raw/iphone/` |
 | Mac | normal WindowGroup chrome (`references/mac-1.png`) | `raw/mac/` |
+| iPhone Duo (Pillow frame: `scripts/compose-store-art.sh duo`) | `iPhone Duo`, hinge set by the UITest | `raw/duo/` (exact 1398×2034 outer / 2853×2007 inner) |
 
 - **Recapture** on the correct sim. Do **not** stretch/crop/non-uniform-scale wrong-device raws into a plate.
 - No **Ready for Apple Intelligence** CFU banner. Clear via `prepare_sim_for_marketing` + re-capture; never paint the PNG.

@@ -4,6 +4,7 @@
 //
 
 import Foundation
+import ReqeastCoreBindings
 import UniformTypeIdentifiers
 
 enum SpecImportHelpers {
@@ -148,7 +149,7 @@ enum SpecImportHelpers {
         return trimmed.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" }
     }
 
-    static func sourceHint(for url: URL, data: Data) -> SpecSourceHint {
+    nonisolated static func sourceHint(for url: URL, data: Data) -> SpecSourceHint {
         if isPostmanCollection(data) {
             return .postman
         }
@@ -168,7 +169,7 @@ enum SpecImportHelpers {
         }
     }
 
-    static func sourceHint(for data: Data) -> SpecSourceHint {
+    nonisolated static func sourceHint(for data: Data) -> SpecSourceHint {
         if isPostmanCollection(data) {
             return .postman
         }
@@ -205,7 +206,7 @@ enum SpecImportHelpers {
         return .openapi
     }
 
-    static func isGraphQLSDL(_ data: Data) -> Bool {
+    nonisolated static func isGraphQLSDL(_ data: Data) -> Bool {
         guard let text = String(data: data, encoding: .utf8) else {
             return false
         }
@@ -216,7 +217,7 @@ enum SpecImportHelpers {
             || text.contains("extend type Mutation")
     }
 
-    static func isPostmanCollection(_ data: Data) -> Bool {
+    nonisolated static func isPostmanCollection(_ data: Data) -> Bool {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let info = object["info"] as? [String: Any],
               let schema = info["schema"] as? String else {
@@ -225,7 +226,7 @@ enum SpecImportHelpers {
         return schema.localizedCaseInsensitiveContains("postman")
     }
 
-    static func isHarLog(_ data: Data) -> Bool {
+    nonisolated static func isHarLog(_ data: Data) -> Bool {
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let log = object["log"] as? [String: Any],
               let version = log["version"] as? String,

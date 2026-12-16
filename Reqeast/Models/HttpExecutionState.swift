@@ -19,7 +19,7 @@ class HttpExecutionState {
         request: Request,
         environment: ApiEnvironment?,
         sessionStore: HttpSessionStore,
-        onAutoRename: (@Sendable (String) -> Void)? = nil
+        onAutoRename: (@MainActor (String) -> Void)? = nil
     ) {
         guard let httpData = request.httpData else { return }
         cancel()
@@ -55,7 +55,7 @@ class HttpExecutionState {
         httpData: HttpRequestData,
         environment: ApiEnvironment?,
         sessionStore: HttpSessionStore,
-        onAutoRename: (@Sendable (String) -> Void)?
+        onAutoRename: (@MainActor (String) -> Void)?
     ) async {
         let strictMode = UserDefaults.standard.object(forKey: "strictHttpMode") == nil
             ? true

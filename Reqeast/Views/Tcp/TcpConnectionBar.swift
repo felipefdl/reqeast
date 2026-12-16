@@ -19,7 +19,7 @@ struct TcpConnectionBar: View, RequestDataBindable {
 
     private var tcpData: TcpRequestData { readData() }
 
-    func readData() -> TcpRequestData {
+    func readData(from request: Request) -> TcpRequestData {
         request.tcpData ?? TcpRequestData()
     }
 
@@ -134,7 +134,13 @@ struct TcpConnectionBar: View, RequestDataBindable {
     private func connectTcp() {
         let env = store.activeEnvironment(for: request.projectId)
         let host = EnvironmentVariableService.substitute(tcpData.host, environment: env)
-        sessionStore.connect(host: host, port: tcpData.port, useTls: tcpData.useTls)
+        sessionStore.connect(
+            host: host,
+            port: tcpData.port,
+            useTls: tcpData.useTls,
+            allowInsecureTls: tcpData.allowInsecureTls,
+            timeoutSecs: UInt32(clamping: tcpData.timeoutSeconds)
+        )
         if !request.isRenamed {
             let proto = tcpData.useTls ? "TLS" : "TCP"
             let port = tcpData.port
@@ -152,11 +158,9 @@ struct TcpConnectionBar: View, RequestDataBindable {
 
     private var portBinding: Binding<String> {
         Binding(
-            get: { String(tcpData.port) },
+            get: { tcpData.port == 0 ? "" : String(tcpData.port) },
             set: { newValue in
-                if let port = Int(newValue) {
-                    updateData { $0.port = port }
-                }
+                updateData { $0.port = SocketPort.parse(newValue) }
             }
         )
     }

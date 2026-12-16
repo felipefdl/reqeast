@@ -1,6 +1,6 @@
 //! gRPC server reflection client (v1 with v1alpha fallback).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use prost::Message;
 use prost_reflect::DescriptorPool;
@@ -22,6 +22,7 @@ use crate::grpc::transport::build_endpoint;
 
 const REFLECTION_V1_PATH: &str = "/grpc.reflection.v1.ServerReflection/ServerReflectionInfo";
 const REFLECTION_V1ALPHA_PATH: &str = "/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo";
+const MAX_DEPENDENCY_REQUESTS: usize = 256;
 
 /// Fetch merged `FileDescriptorSet` bytes from a reflection-enabled gRPC server.
 #[uniffi::export]
@@ -38,25 +39,27 @@ async fn fetch_reflection_descriptors_async(config: GrpcReflectionConfig) -> Res
   )?;
   let channel = endpoint.connect().await.map_err(map_transport_error)?;
 
-  match fetch_reflection_v1(channel.clone(), endpoint.uri().clone()).await {
-    Ok(bytes) => Ok(bytes),
+  let files = match fetch_reflection_v1(channel.clone(), endpoint.uri().clone()).await {
+    Ok(files) => files,
     Err(status) if should_fallback_to_v1alpha(&status) => fetch_reflection_v1alpha(channel, endpoint.uri().clone())
       .await
-      .map_err(map_grpc_status),
-    Err(status) => Err(map_grpc_status(status)),
-  }
+      .map_err(map_grpc_status)?,
+    Err(status) => return Err(map_grpc_status(status)),
+  };
+  merge_file_descriptor_bytes(&files)
 }
 
 async fn fetch_reflection_v1(
   channel: tonic::transport::Channel,
   origin: tonic::codegen::http::Uri,
-) -> Result<Vec<u8>, Status> {
+) -> Result<Vec<Vec<u8>>, Status> {
   fetch_reflection_with_path::<reflection_v1::ServerReflectionRequest, reflection_v1::ServerReflectionResponse>(
     channel,
     origin,
     REFLECTION_V1_PATH,
     reflection_v1_list_services_request,
     reflection_v1_file_containing_symbol_request,
+    reflection_v1_file_by_filename_request,
     reflection_v1_take_message_response,
   )
   .await
@@ -65,7 +68,7 @@ async fn fetch_reflection_v1(
 async fn fetch_reflection_v1alpha(
   channel: tonic::transport::Channel,
   origin: tonic::codegen::http::Uri,
-) -> Result<Vec<u8>, Status> {
+) -> Result<Vec<Vec<u8>>, Status> {
   fetch_reflection_with_path::<
     reflection_v1alpha::ServerReflectionRequest,
     reflection_v1alpha::ServerReflectionResponse,
@@ -75,6 +78,7 @@ async fn fetch_reflection_v1alpha(
     REFLECTION_V1ALPHA_PATH,
     reflection_v1alpha_list_services_request,
     reflection_v1alpha_file_containing_symbol_request,
+    reflection_v1alpha_file_by_filename_request,
     reflection_v1alpha_take_message_response,
   )
   .await
@@ -86,8 +90,9 @@ async fn fetch_reflection_with_path<Req, Resp>(
   path: &str,
   list_services_request: fn() -> Req,
   file_containing_symbol_request: fn(&str) -> Req,
+  file_by_filename_request: fn(&str) -> Req,
   take_message_response: fn(Resp) -> Option<ReflectionMessageResponse>,
-) -> Result<Vec<u8>, Status>
+) -> Result<Vec<Vec<u8>>, Status>
 where
   Req: prost::Message + Send + Sync + 'static,
   Resp: prost::Message + Default + Send + Sync + 'static,
@@ -134,7 +139,73 @@ where
     }
   }
 
-  merge_file_descriptor_bytes(&file_bytes).map_err(|err| Status::invalid_argument(err.to_string()))
+  fetch_missing_dependencies(
+    &channel,
+    &origin,
+    path,
+    file_by_filename_request,
+    take_message_response,
+    &mut file_bytes,
+  )
+  .await?;
+  Ok(file_bytes)
+}
+
+/// Most servers answer FileContainingSymbol with the file and its transitive imports, but some
+/// (tonic-reflection among them) send only the defining file. Ask for each import still missing by
+/// file name until the set is closed. An import the server cannot provide stays missing, and the
+/// merged pool then names it.
+async fn fetch_missing_dependencies<Req, Resp>(
+  channel: &tonic::transport::Channel,
+  origin: &tonic::codegen::http::Uri,
+  path: &str,
+  file_by_filename_request: fn(&str) -> Req,
+  take_message_response: fn(Resp) -> Option<ReflectionMessageResponse>,
+  file_bytes: &mut Vec<Vec<u8>>,
+) -> Result<(), Status>
+where
+  Req: prost::Message + Send + Sync + 'static,
+  Resp: prost::Message + Default + Send + Sync + 'static,
+{
+  let mut known = HashSet::new();
+  let mut missing = Vec::new();
+  note_files(file_bytes, &mut known, &mut missing);
+
+  let mut requested = 0;
+  while let Some(name) = missing.pop() {
+    if !known.insert(name.clone()) {
+      continue;
+    }
+    requested += 1;
+    if requested > MAX_DEPENDENCY_REQUESTS {
+      return Err(Status::resource_exhausted(format!(
+        "reflection imports exceed {MAX_DEPENDENCY_REQUESTS} files"
+      )));
+    }
+    let response = send_reflection_request(
+      channel,
+      origin,
+      path,
+      file_by_filename_request(&name),
+      take_message_response,
+    )
+    .await?;
+    if let ReflectionMessageResponse::FileDescriptors(descriptors) = response {
+      note_files(&descriptors, &mut known, &mut missing);
+      file_bytes.extend(descriptors);
+    }
+  }
+  Ok(())
+}
+
+/// Record the names of `files` as known and queue their imports.
+fn note_files(files: &[Vec<u8>], known: &mut HashSet<String>, missing: &mut Vec<String>) {
+  for bytes in files {
+    if let Ok(file) = FileDescriptorProto::decode(bytes.as_slice()) {
+      known.extend(file.name);
+      missing.extend(file.dependency);
+    }
+  }
 }
 
 async fn send_reflection_request<Req, Resp>(
@@ -198,6 +269,13 @@ fn reflection_v1_file_containing_symbol_request(symbol: &str) -> reflection_v1::
   }
 }
 
+fn reflection_v1_file_by_filename_request(filename: &str) -> reflection_v1::ServerReflectionRequest {
+  reflection_v1::ServerReflectionRequest {
+    host: String::new(),
+    message_request: Some(reflection_v1::server_reflection_request::MessageRequest::FileByFilename(filename.into())),
+  }
+}
+
 fn reflection_v1_take_message_response(
   response: reflection_v1::ServerReflectionResponse,
 ) -> Option<ReflectionMessageResponse> {
@@ -228,6 +306,15 @@ fn reflection_v1alpha_file_containing_symbol_request(symbol: &str) -> reflection
     host: String::new(),
     message_request: Some(
       reflection_v1alpha::server_reflection_request::MessageRequest::FileContainingSymbol(symbol.into()),
+    ),
+  }
+}
+
+fn reflection_v1alpha_file_by_filename_request(filename: &str) -> reflection_v1alpha::ServerReflectionRequest {
+  reflection_v1alpha::ServerReflectionRequest {
+    host: String::new(),
+    message_request: Some(
+      reflection_v1alpha::server_reflection_request::MessageRequest::FileByFilename(filename.into()),
     ),
   }
 }

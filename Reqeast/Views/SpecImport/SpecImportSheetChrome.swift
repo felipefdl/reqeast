@@ -121,7 +121,7 @@ extension SpecImportSheet {
     @ToolbarContentBuilder
     var toolbarItems: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { dismiss() }
+            Button(role: .cancel) { dismiss() }
                 .disabled(isBusy)
                 .accessibilityIdentifier(SpecImportAccessibility.cancelButton)
         }
@@ -129,11 +129,11 @@ extension SpecImportSheet {
         ToolbarItem(placement: .confirmationAction) {
             switch phase {
             case .sourcePick where sourceTab != .file:
-                Button(primarySourceActionTitle) { performPrimarySourceAction() }
+                Button(primarySourceActionTitle, role: .confirm) { performPrimarySourceAction() }
                     .disabled(!canContinueFromSource)
                     .accessibilityIdentifier(primarySourceActionAccessibilityIdentifier)
             case .preview(let preview):
-                Button("Import") { commitImport(preview: preview) }
+                Button("Import", systemImage: "checkmark", role: .confirm) { commitImport(preview: preview) }
                     .disabled(!canCommitImport)
                     .accessibilityLabel("Import spec")
                     .accessibilityIdentifier(SpecImportAccessibility.importButton)

@@ -44,7 +44,7 @@ private extension Duration {
 
 /// Opt-in spike (T39): excluded from `just test-all` because 5 MiB I/O is slow.
 /// Enable via `just test-ckasset-harness`, which compiles with `RUN_CKASSET_HARNESS`.
-private enum CKAssetHarnessGate {
+private nonisolated enum CKAssetHarnessGate {
     #if RUN_CKASSET_HARNESS
     static let enabled = true
     #else
@@ -52,7 +52,7 @@ private enum CKAssetHarnessGate {
     #endif
 }
 
-@Suite("CKAssetValidationHarness", .serialized, .enabled(if: CKAssetHarnessGate.enabled))
+@Suite("CKAssetValidationHarness", .serialized, .processWideOverrides, .enabled(if: CKAssetHarnessGate.enabled))
 struct CKAssetValidationHarnessTests {
 
     // MARK: - Scenarios
@@ -246,7 +246,7 @@ struct CKAssetValidationHarnessTests {
 
         try Self.writeSpecBytes(projectId: projectId, fileName: "spec.yaml", data: localPayload)
 
-        var localDocument = Self.makeSpecDocument(
+        let localDocument = Self.makeSpecDocument(
             projectId: projectId,
             fingerprint: localFingerprint,
             fileName: "spec.yaml",
@@ -330,7 +330,7 @@ struct CKAssetValidationHarnessTests {
 
         try Self.writeSpecBytes(projectId: projectId, fileName: "spec.yaml", data: localPayload)
 
-        var localDocument = Self.makeSpecDocument(
+        let localDocument = Self.makeSpecDocument(
             projectId: projectId,
             fingerprint: localFingerprint,
             fileName: "spec.yaml",
@@ -342,7 +342,7 @@ struct CKAssetValidationHarnessTests {
             .appendingPathComponent("stale-server-asset-\(UUID().uuidString).yaml")
         try serverPayload.write(to: serverAssetURL)
 
-        var serverDocument = Self.makeSpecDocument(
+        let serverDocument = Self.makeSpecDocument(
             projectId: projectId,
             fingerprint: serverFingerprint,
             fileName: "spec.yaml",

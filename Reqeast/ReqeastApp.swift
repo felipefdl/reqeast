@@ -4,6 +4,7 @@
 //
 
 import AppIntents
+import ReqeastCoreBindings
 import SwiftUI
 #if os(iOS)
 import UIKit
@@ -62,12 +63,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // `MainActorMessage` for `.didBecomeKey` needs macOS 27; the main queue keeps this on the main actor.
         windowObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didBecomeKeyNotification,
             object: nil,
             queue: .main
         ) { [weak self] notification in
-            self?.handleNewWindow(notification)
+            guard let window = notification.object as? NSWindow else { return }
+            MainActor.assumeIsolated {
+                self?.handleNewWindow(window)
+            }
         }
 
         configureExistingMainWindows()
@@ -167,9 +172,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    private func handleNewWindow(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow,
-              isMainWindow(window) else { return }
+    private func handleNewWindow(_ window: NSWindow) {
+        guard isMainWindow(window) else { return }
 
         // Prefer the real SwiftUI scene; drop the AppKit fallback if it was used.
         if let fallback = fallbackMainWindow, fallback !== window {
@@ -216,10 +220,33 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        if StorageEnvironment.isScreenshotMode, UIDevice.current.userInterfaceIdiom == .pad {
+        if StorageEnvironment.isScreenshotMode, window?.traitCollection.userInterfaceIdiom == .pad {
             return .landscape
         }
         return .all
+    }
+
+    func application(
+        _ application: UIApplication,
+        configurationForConnecting connectingSceneSession: UISceneSession,
+        options: UIScene.ConnectionOptions
+    ) -> UISceneConfiguration {
+        let configuration = UISceneConfiguration(name: nil, sessionRole: connectingSceneSession.role)
+        if StorageEnvironment.isScreenshotMode {
+            configuration.delegateClass = ScreenshotSceneDelegate.self
+        }
+        return configuration
+    }
+}
+
+/// Asks each iPad scene, from the scene itself, to adopt landscape so marketing frames get wide
+/// content rather than stretched portrait. Windowing modes that refuse programmatic rotation
+/// leave it to `ScreenshotTests.forceIPadLandscapeIfNeeded`.
+final class ScreenshotSceneDelegate: NSObject, UIWindowSceneDelegate {
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        guard let windowScene = scene as? UIWindowScene,
+              windowScene.traitCollection.userInterfaceIdiom == .pad else { return }
+        windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { _ in }
     }
 }
 #endif
@@ -269,26 +296,7 @@ struct ReqeastApp: App {
             ProjectStore.shared.resetAllData()
         }
         #endif
-        #if os(iOS)
-        Self.requestIPadScreenshotLandscapeIfNeeded()
-        #endif
     }
-
-    #if os(iOS)
-    /// Ask scenes to adopt landscape so marketing iPad frames get wide content, not stretched portrait.
-    private static func requestIPadScreenshotLandscapeIfNeeded() {
-        guard StorageEnvironment.isScreenshotMode, UIDevice.current.userInterfaceIdiom == .pad else { return }
-        let apply: () -> Void = {
-            for scene in UIApplication.shared.connectedScenes {
-                guard let windowScene = scene as? UIWindowScene else { continue }
-                windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { _ in }
-            }
-        }
-        // Scenes may not exist yet during App.init; retry once on the next run-loop turn.
-        DispatchQueue.main.async(execute: apply)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: apply)
-    }
-    #endif
 
     var body: some Scene {
         mainWindow

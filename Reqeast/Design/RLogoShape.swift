@@ -5,7 +5,7 @@
 
 import SwiftUI
 
-struct RLogoShape: Shape {
+nonisolated struct RLogoShape: Shape {
     private static let svgWidth: CGFloat = 519
     private static let svgHeight: CGFloat = 546
 

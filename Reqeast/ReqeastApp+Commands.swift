@@ -325,7 +325,7 @@ struct ReqeastCommands: Commands {
     // MARK: - View Menu
 
     private var viewMenu: some Commands {
-        CommandMenu("View") {
+        CommandGroup(before: .toolbar) {
             Button("Sync") {
                 Task { @MainActor in
                     await CloudSyncService.shared.syncChanges()
@@ -357,6 +357,8 @@ struct ReqeastCommands: Commands {
             Button("Open Source Licenses") {
                 openWindow(id: "licenses")
             }
+
+            Divider()
         }
     }
 

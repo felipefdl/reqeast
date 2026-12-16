@@ -16,7 +16,7 @@ just build-rust
 open Reqeast.xcodeproj
 ```
 
-Requirements: Xcode 26.4+, Rust 1.88.0+, `just`, `cargo-bundle-licenses`.
+Requirements: Xcode 26.4+, Rust 1.100+, `just`, `cargo-bundle-licenses`.
 
 ## Tests
 

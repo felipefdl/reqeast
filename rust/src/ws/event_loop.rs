@@ -80,7 +80,7 @@ pub(crate) async fn run_event_loop(
     Ok(pair) => pair,
     Err(e) => {
       handler.on_event(WsEvent::Error {
-        error: format!("Connection failed: {e}"),
+        error: format!("Connection failed: {}", crate::error::error_chain_text(&e)),
       });
       return;
     }

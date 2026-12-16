@@ -38,6 +38,10 @@ final class UIStateStore {
     /// Prevents the response panel from being hidden when the keyboard is up.
     var isResponseFieldFocused = false
 
+    /// Tracks whether the HTTP URL field has keyboard focus on iOS (compact layout). A cramped
+    /// height with the keyboard up keeps the URL bar only while it is the field being edited.
+    var isUrlFieldFocused = false
+
     /// Session-only split ratios (not persisted across app launches)
     private var splitRatios: [UUID: CGFloat] = [:]
 

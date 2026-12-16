@@ -25,7 +25,7 @@ Native multi-protocol API client for macOS, iOS, and iPadOS. SwiftUI UI over a R
 - macOS 26.0+ / iOS 26.0+ / iPadOS 26.0+
 - Xcode 26.4+
 - Swift 6.3+
-- Rust 1.88.0+ (edition 2024)
+- Rust 1.100+ (edition 2024)
 - `just` (`brew install just`)
 - `cargo-bundle-licenses` (`cargo install cargo-bundle-licenses`)
 

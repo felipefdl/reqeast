@@ -4,24 +4,7 @@
 //
 
 import Foundation
-
-private func rustFingerprintDescriptorBytes(descriptorBytes: Data) throws -> String {
-    try fingerprintDescriptorBytes(descriptorBytes: descriptorBytes)
-}
-
-private func rustInvokeUnary(
-    config: GrpcConfig,
-    descriptorBytes: Data,
-    requestBody: String,
-    bodyIsHex: Bool
-) throws -> GrpcUnaryResponse {
-    try invokeUnary(
-        config: config,
-        descriptorBytes: descriptorBytes,
-        requestBody: requestBody,
-        bodyIsHex: bodyIsHex
-    )
-}
+import ReqeastCoreBindings
 
 enum GrpcService {
     /// Compiles `.proto` entry files into a `FileDescriptorSet`. `@concurrent` because protox compile is synchronous UniFFI.
@@ -46,7 +29,7 @@ enum GrpcService {
     /// SHA-256 fingerprint of canonical descriptor bytes (for reflection save).
     @concurrent
     static func fingerprintDescriptorBytes(_ descriptorBytes: Data) async throws -> String {
-        try rustFingerprintDescriptorBytes(descriptorBytes: descriptorBytes)
+        try ReqeastCoreBindings.fingerprintDescriptorBytes(descriptorBytes: descriptorBytes)
     }
 
     /// Parses hex wire bytes; use before send to surface validation errors early.
@@ -64,7 +47,7 @@ enum GrpcService {
         requestBody: String,
         bodyIsHex: Bool
     ) async throws -> GrpcUnaryResponse {
-        try rustInvokeUnary(
+        try ReqeastCoreBindings.invokeUnary(
             config: config,
             descriptorBytes: descriptorBytes,
             requestBody: requestBody,
