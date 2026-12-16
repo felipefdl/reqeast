@@ -1,1 +1,7 @@
-Corregido: las acciones Enviar mensaje TCP y Enviar mensaje WebSocket de Atajos ya no fallan con el error "Cannot block the current thread".
+Nuevo: compatibilidad con el iPhone Duo. Ábrelo para ver tus peticiones junto al editor y ciérralo sin perder tu sitio, tu borrador ni una conexión activa.
+
+Mejorado: los errores de TLS y de certificado explican qué falla con palabras claras, en todos los protocolos. La reflexión de servidor de gRPC funciona con más servidores.
+
+Mejorado: en el iPhone, el teclado ya no tapa el campo en el que escribes, y Ocultar teclado está en la barra de herramientas.
+
+Corregido: escribir en el cuerpo de una petición gRPC podía restablecer su servicio y su método. Importar una especificación desde una URL fallaba con algunos servidores, y las peticiones importadas con una dirección de servidor relativa no se podían enviar. Los ajustes "Permitir TLS inseguro" y de tiempo de espera de TCP ahora se aplican. Al desconectar se registra una línea, no dos. Los números de puerto se muestran sin separadores, y un puerto fuera de rango muestra un error.

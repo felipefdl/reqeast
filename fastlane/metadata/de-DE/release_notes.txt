@@ -1,1 +1,7 @@
-Behoben: Die Kurzbefehle-Aktionen „TCP-Nachricht senden“ und „WebSocket-Nachricht senden“ schlagen nicht mehr mit dem Fehler „Cannot block the current thread“ fehl.
+Neu: Unterstützung für das iPhone Duo. Aufgeklappt siehst du deine Anfragen neben dem Editor, und beim Zuklappen bleiben deine Position, dein Entwurf und eine laufende Verbindung erhalten.
+
+Verbessert: TLS- und Zertifikatsfehler sagen in klaren Worten, was nicht stimmt, in jedem Protokoll. Die gRPC-Serverreflexion funktioniert mit mehr Servern.
+
+Verbessert: Auf dem iPhone verdeckt die Tastatur nicht mehr das Feld, in das du gerade tippst, und „Tastatur ausblenden“ findest du in der Symbolleiste.
+
+Behoben: Beim Tippen im Body einer gRPC-Anfrage konnten Dienst und Methode zurückgesetzt werden. Der Import einer Spezifikation von einer URL schlug bei manchen Servern fehl, und importierte Anfragen mit relativer Serveradresse ließen sich nicht senden. Die TCP-Einstellungen „Unsicheres TLS erlauben“ und Zeitlimit werden jetzt angewendet. Beim Trennen erscheint eine Zeile im Protokoll statt zwei. Portnummern werden ohne Trennzeichen angezeigt, und ein Port außerhalb des gültigen Bereichs zeigt einen Fehler.

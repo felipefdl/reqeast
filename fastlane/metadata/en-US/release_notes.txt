@@ -1,1 +1,7 @@
-Fixed: the Send TCP Message and Send WebSocket Message actions in Shortcuts no longer fail with a "Cannot block the current thread" error.
+New: iPhone Duo support. Unfold to see your requests beside the editor, and fold without losing your place, your draft, or a live connection.
+
+Improved: TLS and certificate errors say what is wrong in plain words, in every protocol. gRPC server reflection works with more servers.
+
+Improved: on iPhone, the keyboard no longer covers the field you are typing in, and Hide Keyboard is in the toolbar.
+
+Fixed: typing in a gRPC request body could reset its service and method. Importing a spec from a URL failed with some servers, and imported requests with a relative server address could not be sent. The TCP "Allow insecure TLS" and timeout settings now apply. Disconnecting logs one line, not two. Port numbers show without separators, and a port out of range shows an error.

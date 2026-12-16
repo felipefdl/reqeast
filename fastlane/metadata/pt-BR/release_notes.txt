@@ -1,1 +1,7 @@
-Corrigido: as ações Enviar mensagem TCP e Enviar mensagem WebSocket do Atalhos não falham mais com o erro "Cannot block the current thread".
+Novo: suporte ao iPhone Duo. Abra o aparelho para ver suas requisições ao lado do editor e feche sem perder o lugar, o rascunho ou uma conexão ativa.
+
+Melhorado: os erros de TLS e de certificado dizem o que está errado em linguagem clara, em todos os protocolos. A reflexão de servidor do gRPC funciona com mais servidores.
+
+Melhorado: no iPhone, o teclado não cobre mais o campo em que você está digitando, e Ocultar teclado fica na barra de ferramentas.
+
+Corrigido: digitar no corpo de uma requisição gRPC podia redefinir o serviço e o método. A importação de uma especificação por URL falhava com alguns servidores, e requisições importadas com endereço de servidor relativo não podiam ser enviadas. Os ajustes "Permitir TLS inseguro" e de tempo limite do TCP agora são aplicados. Desconectar registra uma linha, não duas. Os números de porta aparecem sem separadores, e uma porta fora do intervalo mostra um erro.
